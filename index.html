@@ -119,6 +119,26 @@ nav button{transition:transform .12s ease,background .18s ease,color .18s ease}
 .stats .stat:nth-child(4) span:before{content:"\1F5D1\FE0F "}
 img,svg{max-width:100%}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---- rapport de stock : impression / PDF ---- */
+.rephead h2{margin:0}.rephead .sub{margin-top:2px}
+#repsum{margin:10px 0 4px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+@media print{
+ @page{margin:12mm}
+ body{background:#fff!important;color:#000!important}
+ header,nav,#t-stock,#t-mach,#t-rep,#t-usr,#t-set,#toast,#boot,#auth,.repctl{display:none!important}
+ #t-srep{display:block!important}
+ #t-srep h2{color:#000;border-bottom:1px solid #999;padding-bottom:3px}
+ .wrap,.box{box-shadow:none!important;border:1px solid #999!important;border-radius:0!important;background:#fff!important;color:#000!important}
+ .cards{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))!important}
+ .box b,.box span,.rt th,.rt td,#repmeta,#repfoot{color:#000!important}
+ .rt{min-width:0!important}
+ .rt thead{display:table-header-group!important}
+ .rt tr{display:table-row!important;page-break-inside:avoid}
+ .rt th,.rt td{display:table-cell!important;border-color:#ccc!important}
+ .rt td::before{content:none!important}
+ .tag{background:transparent!important;color:#000!important;padding:0;font-weight:700}
+}
 </style>
 </head>
 <body>
@@ -151,6 +171,17 @@ img,svg{max-width:100%}
 <section id="t-mach" hidden>
 <p class="sub">Les réactifs sont regroupés par machine, avec la quantité restante. Renseignez la machine dans la fiche de chaque article.</p>
 <div id="machwrap"></div>
+</section>
+
+<section id="t-srep" hidden>
+<div class="rephead"><h2>Rapport de stock</h2><div class="sub" id="repmeta"></div></div>
+<div class="bar repctl"><button class="p" id="repprint">Imprimer / PDF</button></div>
+<div class="cards" id="repsum"></div>
+<h2>Par catégorie</h2>
+<div class="wrap"><table class="rt"><thead><tr><th>Catégorie</th><th>Articles</th><th class="pv">Valeur</th></tr></thead><tbody id="repcats"></tbody></table></div>
+<h2>Détail des articles</h2>
+<div class="wrap"><table class="rt" style="min-width:640px"><thead><tr><th>Article</th><th>Catégorie</th><th>Lot</th><th>Code</th><th>Quantité</th><th>Péremption</th><th>État</th><th class="pv">Valeur</th></tr></thead><tbody id="reprows"></tbody></table><div class="empty" id="repempty" hidden>Aucun article.</div></div>
+<p class="sub" id="repfoot"></p>
 </section>
 
 <section id="t-rep" hidden>
@@ -339,15 +370,15 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
 /* ---- application ---- */
 function enter(){$("boot").hidden=true;$("auth").hidden=true;$("app").hidden=false;
  $("labname").textContent=LAB.name;$("who").textContent=me.name+(me.role==="owner"?" (propriétaire)":"");
- const tabs=[["t-stock","\uD83D\uDCE6 Stock"],["t-mach","\uD83D\uDD2C Machines"]];if(can("reports"))tabs.push(["t-rep","\uD83D\uDCCA Rapports"]);if(me.role==="owner")tabs.push(["t-usr","\uD83D\uDC65 Comptes"],["t-set","\u2699\uFE0F Paramètres"]);
+ const tabs=[["t-stock","\uD83D\uDCE6 Stock"],["t-mach","\uD83D\uDD2C Machines"]];if(can("reports"))tabs.push(["t-srep","\uD83D\uDCC4 Rapport"],["t-rep","\uD83D\uDCCA Rapports"]);if(me.role==="owner")tabs.push(["t-usr","\uD83D\uDC65 Comptes"],["t-set","\u2699\uFE0F Paramètres"]);
  $("nav").innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join("");
  $("cat").innerHTML='<option value="">Toutes catégories</option>'+CATS.map(c=>`<option>${c}</option>`).join("");
  $("add").hidden=!can("add");$("csvimp").hidden=!can("add");$("pl").hidden=!can("prices");
  if(!tabs.some(t=>t[0]===tab))tab="t-stock";go(tab)}
-function go(t){tab=t;["t-stock","t-mach","t-rep","t-usr","t-set"].forEach(s=>$(s).hidden=s!==t);
+function go(t){tab=t;["t-stock","t-mach","t-srep","t-rep","t-usr","t-set"].forEach(s=>$(s).hidden=s!==t);
  [...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.t===t));render()}
 $("nav").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.t)};
-function render(){if(!me)return;({"t-stock":renderStock,"t-mach":renderMach,"t-rep":renderRep,"t-usr":renderUsers,"t-set":renderSet})[tab]()}
+function render(){if(!me)return;({"t-stock":renderStock,"t-mach":renderMach,"t-srep":renderSrep,"t-rep":renderRep,"t-usr":renderUsers,"t-set":renderSet})[tab]()}
 function status(i){const t=ymd(Date.now());if(i.exp&&i.exp<t)return["exp","Périmé","bad"];if(+i.qty<=0)return["out","Rupture","bad"];if(i.exp&&(new Date(i.exp)-new Date(t))/864e5<=30)return["soon","Péremption proche","warn"];if(+i.qty<=+i.min)return["low","Stock bas","warn"];return["ok","OK","ok"]}
 function lowItems(){return S.items.filter(i=>{const s=status(i)[0];return s==="low"||s==="out"})}
 function checkLow(){if(!("Notification"in window)||Notification.permission!=="granted")return;
@@ -656,6 +687,23 @@ function renderLog(){const p=$("lp").value,td=ymd(Date.now()),d=new Date();d.set
  return`<tr><td data-l="Date">${x.toLocaleDateString("fr-FR")} ${x.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</td><td data-l="Article">${esc(m.name)}</td><td data-l="Type"><span class="tag ${m.type==="in"?"ok":"warn"}">${m.type==="in"?"Entrée":"Sortie"}</span></td><td data-l="Quantité">${esc(m.qty)}</td><td data-l="Valeur" class="pv">${fmt(m.qty*m.price)}</td><td data-l="Par">${esc(m.by)}</td></tr>`}).join("");
  $("lempty").hidden=list.length>0}
 $("lp").onchange=renderLog;
+
+/* ---- rapport de stock (aperçu, impression, PDF) ---- */
+function renderSrep(){const P=can("prices"),n=S.items.length,d=new Date();
+ $("t-srep").classList.toggle("nop",!P);
+ $("repmeta").textContent=LAB.name+" · "+d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+" · "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+ let low=0,soon=0,exp=0,val=0;
+ S.items.forEach(i=>{const s=status(i)[0];if(s==="low"||s==="out")low++;if(s==="soon")soon++;if(s==="exp")exp++;val+=(+i.qty||0)*(+i.price||0)});
+ const box=(b,l)=>`<div class="box"><b>${b}</b><div><span>${l}</span></div></div>`;
+ $("repsum").innerHTML=box(n,"Articles en stock")+(P?box(fmt(val),"Valeur du stock"):"")+box(low,"Stock bas / rupture")+box(soon,"Péremption ≤ 30 j")+box(exp,"Périmés");
+ const g={};S.items.forEach(i=>{const k=i.cat||"Sans catégorie";const a=g[k]=g[k]||{n:0,v:0};a.n++;a.v+=(+i.qty||0)*(+i.price||0)});
+ $("repcats").innerHTML=Object.keys(g).sort((a,b)=>a.localeCompare(b)).map(k=>`<tr><td data-l="Catégorie"><b>${esc(k)}</b></td><td data-l="Articles">${g[k].n}</td><td data-l="Valeur" class="pv">${fmt(g[k].v)}</td></tr>`).join("");
+ const rows=S.items.slice().sort((a,b)=>(a.cat||"").localeCompare(b.cat||"")||a.name.localeCompare(b.name));
+ $("reprows").innerHTML=rows.map(i=>{const s=status(i);
+  return`<tr><td data-l="Article"><b>${esc(i.name)}</b></td><td data-l="Catégorie">${esc(i.cat)||"—"}</td><td data-l="Lot">${esc(i.lot)||"—"}</td><td data-l="Code">${esc(i.code)||"—"}</td><td data-l="Quantité">${esc(i.qty)} ${esc(i.unit)}</td><td data-l="Péremption">${esc(i.exp)||"—"}</td><td data-l="État"><span class="tag ${s[2]}">${s[1]}</span></td><td data-l="Valeur" class="pv">${fmt((+i.qty||0)*(+i.price||0))}</td></tr>`}).join("");
+ $("repempty").hidden=rows.length>0;
+ $("repfoot").textContent="Rapport généré par "+me.name+" le "+d.toLocaleDateString("fr-FR")+". Quantités au moment de l’édition."}
+$("repprint").onclick=()=>window.print();
 
 /* ---- comptes de l'équipe (propriétaire) ---- */
 function renderUsers(){$("urows").innerHTML=S.members.map(u=>`<tr><td data-l="Utilisateur"><span><b>${esc(u.name)}</b><div class="sub">${u.role==="owner"?"Propriétaire":"Utilisateur"}</div></span></td><td data-l="E-mail">${esc(u.email)}</td>
