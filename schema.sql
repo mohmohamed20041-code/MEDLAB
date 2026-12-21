@@ -41,6 +41,7 @@ create table public.items (
   exp         date,
   loc         text check (char_length(loc) <= 200),
   machine     text check (char_length(machine) <= 100),
+  photo       text, -- photo de la facture (image JPEG, data URL base64)
   created_at  timestamptz not null default now()
 );
 create index items_lab_idx on public.items (lab_id);
@@ -152,7 +153,7 @@ grant select on public.labs to authenticated;
 grant update (name, cur) on public.labs to authenticated;
 grant select on public.members to authenticated;
 grant select, delete on public.items to authenticated;
-grant update (name, cat, lot, code, qty, unit, min_qty, exp, loc, machine) on public.items to authenticated;
+grant update (name, cat, lot, code, qty, unit, min_qty, exp, loc, machine, photo) on public.items to authenticated;
 grant select, insert, update on public.item_prices to authenticated;
 grant select on public.moves to authenticated;
 grant select on public.move_prices to authenticated;
@@ -332,6 +333,14 @@ grant execute on function public.update_member(uuid, text, jsonb) to authenticat
 grant execute on function public.remove_member(uuid)     to authenticated;
 grant execute on function public.create_item(text, text, text, text, numeric, text, numeric, numeric, date, text, text) to authenticated;
 grant execute on function public.record_move(uuid, text, numeric, numeric) to authenticated;
+
+-- =====================================================================
+-- Mise a jour : photo de la facture sur chaque article.
+-- A coller seul dans SQL Editor si la base existe deja.
+-- =====================================================================
+
+alter table public.items add column if not exists photo text;
+grant update (photo) on public.items to authenticated;
 
 -- =====================================================================
 -- Code d'inscription (ajout) : lisible sans connexion pour l'ecran de

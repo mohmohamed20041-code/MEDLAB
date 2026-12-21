@@ -71,6 +71,8 @@ label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;
 .scbox:after{content:"";position:absolute;left:10%;right:10%;top:50%;height:2px;background:rgba(255,60,60,.8);pointer-events:none;opacity:0}
 .scbox.photo{min-height:220px;background:#000;border-radius:8px;overflow:hidden}
 #scp{width:100%;max-height:60vh;object-fit:contain;display:none;border-radius:8px}
+#invprev,#fdimg{max-width:100%;max-height:240px;border-radius:8px;border:1px solid var(--line);margin-top:6px}
+#fdimg{max-height:62vh;margin-top:0}
 .scbox.photo #scp{display:block}
 .scbox.scanning:after{opacity:1;animation:photoScan 2s ease-in-out infinite}
 @keyframes photoScan{0%,100%{top:12%}50%{top:88%}}
@@ -266,6 +268,7 @@ img,svg{max-width:100%}
 <label id="pl">Prix unitaire<input name="price" type="number" min="0" step="any" value="0"></label>
 <label>Péremption<input name="exp" type="date"></label>
 <label>Emplacement<input name="loc" maxlength="200"></label>
+<div class="f" id="invrow"><span>Photo de la facture (facultatif)</span><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px"><button type="button" id="invpick">Choisir une photo</button><button type="button" id="invclear" hidden>Retirer la photo</button><span class="sub" id="invname"></span></div><img id="invprev" alt="Aperçu de la facture" hidden><p class="sub" style="margin:4px 0 0">Gardez la photo du bon de livraison ou de la facture. Si un produit pose un problème, ouvrez la fiche et regardez la facture.</p><input id="invfile" type="file" accept="image/*" hidden></div>
 <div class="err f" id="fe"></div>
 <div class="act"><button type="button" data-close>Annuler</button><button class="p">Enregistrer</button></div></form></dialog>
 
@@ -298,6 +301,12 @@ img,svg{max-width:100%}
 <label class="f">Confirmer<input name="b" type="password" minlength="6" required autocomplete="new-password"></label>
 <div class="err f" id="pe"></div>
 <div class="act"><button type="button" data-close>Annuler</button><button class="p">Enregistrer</button></div></form></dialog>
+
+<dialog id="fdlg"><div style="display:grid;gap:10px"><h2 id="fdt" style="margin:0">Facture</h2>
+<p class="sub" id="fdmsg" style="margin:0"></p><img id="fdimg" alt="Photo de la facture" hidden>
+<div class="err" id="fde"></div>
+<div class="act" style="justify-content:flex-start"><button type="button" id="fdload">Ajouter / remplacer la photo</button><button type="button" id="fdx">Fermer</button></div>
+<input id="fdfile" type="file" accept="image/*" hidden></div></dialog>
 
 <div id="labels" hidden></div>
 <div id="toast" hidden></div>
@@ -442,7 +451,7 @@ async function refresh(){
   (P&&R)?pages(()=>sb.from("move_prices").select("move_id,price").order("move_id"),5):[],
   me.role==="owner"?pages(()=>sb.from("members").select("*").order("created_at")):[]]);
  const pm={};prices.forEach(p=>pm[p.item_id]=+p.price);const mp={};mprices.forEach(x=>mp[x.move_id]=+x.price);
- S.items=items.map(i=>({id:i.id,name:i.name,cat:i.cat||"",lot:i.lot||"",code:i.code||"",qty:+i.qty,unit:i.unit,min:+i.min_qty,exp:i.exp||"",loc:i.loc||"",machine:i.machine||"",price:pm[i.id]??0}));
+ S.items=items.map(i=>({id:i.id,name:i.name,cat:i.cat||"",lot:i.lot||"",code:i.code||"",qty:+i.qty,unit:i.unit,min:+i.min_qty,exp:i.exp||"",loc:i.loc||"",machine:i.machine||"",photo:i.photo||"",price:pm[i.id]??0}));
  S.moves=moves.map(m=>({t:Date.parse(m.created_at),id:m.item_id,name:m.item_name,type:m.type,qty:+m.qty,price:mp[m.id]??0,by:m.by_name||""}));
  S.members=members;
  $("sync").textContent="Synchronisé "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
@@ -487,7 +496,7 @@ function renderStock(){const P=can("prices"),q=$("q").value.toLowerCase(),c=$("c
  return`<tr><td data-l="Article"><span><b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}</div></span></td><td data-l="Machine">${esc(i.machine)||"—"}</td>
 <td data-l="Quantité"><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span>${esc(i.qty)} ${esc(i.unit)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div></td>
 <td data-l="Seuil min.">${esc(i.min)}</td>${P?`<td data-l="Prix">${fmt(i.price)}</td>`:""}<td data-l="Péremption">${esc(i.exp)||"—"}</td><td data-l="Emplacement">${esc(i.loc)||"—"}</td><td data-l="État"><span class="tag ${s[2]}">${s[1]}</span></td>
-<td data-l="" style="white-space:nowrap">${i.code?`<button class="sm" data-a="bc" data-id="${esc(i.id)}" title="Imprimer le code-barres" aria-label="Imprimer le code-barres">🏷️</button> `:""}${can("edit")?`<button class="sm" data-a="edit" data-id="${esc(i.id)}">Modifier</button> `:""}${can("del")?`<button class="sm" data-a="del" data-id="${esc(i.id)}">Supprimer</button>`:""}</td></tr>`}).join("");
+<td data-l="" style="white-space:nowrap">${i.photo?`<button class="sm" data-a="inv" data-id="${esc(i.id)}" title="Voir la facture" aria-label="Voir la facture">🧾</button> `:""}${i.code?`<button class="sm" data-a="bc" data-id="${esc(i.id)}" title="Imprimer le code-barres" aria-label="Imprimer le code-barres">🏷️</button> `:""}${can("edit")?`<button class="sm" data-a="edit" data-id="${esc(i.id)}">Modifier</button> `:""}${can("del")?`<button class="sm" data-a="del" data-id="${esc(i.id)}">Supprimer</button>`:""}</td></tr>`}).join("");
  $("empty").hidden=list.length>0}
 function renderMach(){const M=can("move"),g={};
  S.items.forEach(i=>{const k=i.machine||"Sans machine";(g[k]=g[k]||[]).push(i)});
@@ -521,6 +530,7 @@ function printLabels(list){
 $("bcprint").onclick=()=>printLabels(lastList);
 function rowAction(e){const b=e.target.closest("button");if(!b||!b.dataset.id)return;const id=b.dataset.id,i=S.items.find(x=>x.id===id),a=b.dataset.a;if(!i)return;
  if(a==="bc")return printLabels([i]);
+ if(a==="inv")return openInvoice(i);
  if(a==="edit")return openItem(i);
  if(a==="del"){if(!confirm("Supprimer « "+i.name+" » ?"))return;
   busy(null,async()=>{try{const{data,error}=await sb.from("items").delete().eq("id",id).select("id");if(error)throw error;if(!data.length)throw new Error("Permission refusée.");await refresh();render();toast("Article supprimé")}catch(er){toast(friendly(er))}});return}
@@ -534,7 +544,9 @@ $("mf").onsubmit=e=>{e.preventDefault();const f=e.target,q=+f.q.value,type=f.t.v
   $("mdlg").close();await refresh();render();toast((type==="in"?"Entrée":"Sortie")+" enregistrée : reste "+data+" "+(i?i.unit:""))
  }catch(er){$("me").textContent=friendly(er)}})};
 function openItem(i){editId=i?i.id:null;const f=$("f");f.reset();$("fe").textContent="";f.cat.innerHTML=CATS.map(c=>`<option>${c}</option>`).join("");
- if(i)["name","cat","lot","code","qty","unit","min","price","exp","loc","machine"].forEach(k=>f[k].value=i[k]??"");$("dlg").showModal()}
+ if(i)["name","cat","lot","code","qty","unit","min","price","exp","loc","machine"].forEach(k=>f[k].value=i[k]??"");
+ pendingInv=undefined;invNameText=i&&i.photo?"Photo déjà enregistrée":"";invPreview(i?i.photo||"":"");
+ $("dlg").showModal()}
 $("add").onclick=()=>openItem();
 $("f").onsubmit=e=>{e.preventDefault();const f=e.target;
  const o={name:f.name.value.trim(),cat:f.cat.value,lot:f.lot.value.trim(),code:f.code.value.trim(),qty:+f.qty.value,unit:f.unit.value.trim()||"pcs",min:+f.min.value||0,exp:f.exp.value,loc:f.loc.value.trim(),machine:f.machine.value.trim(),price:+f.price.value||0};
@@ -544,8 +556,13 @@ $("f").onsubmit=e=>{e.preventDefault();const f=e.target;
    const row={name:o.name,cat:o.cat,lot:o.lot,code:o.code||null,qty:o.qty,unit:o.unit,min_qty:o.min,exp:o.exp||null,loc:o.loc,machine:o.machine||null};
    const{data,error}=await sb.from("items").update(row).eq("id",editId).select("id");if(error)throw error;if(!data.length)throw new Error("Permission refusée.");
    if(can("prices")){const{error:e2}=await sb.from("item_prices").upsert({item_id:editId,lab_id:LAB.id,price:o.price},{onConflict:"item_id"});if(e2)throw e2}
+   if(pendingInv!==undefined){try{await saveInv(editId,pendingInv)}catch(er2){photoWarn(er2)}}
   }else{
-   const{error}=await sb.rpc("create_item",{_name:o.name,_cat:o.cat,_lot:o.lot,_code:o.code,_qty:o.qty,_unit:o.unit,_min:o.min,_price:can("prices")?o.price:0,_exp:o.exp||null,_loc:o.loc,_machine:o.machine});if(error)throw error}
+   const{data:newId,error}=await sb.rpc("create_item",{_name:o.name,_cat:o.cat,_lot:o.lot,_code:o.code,_qty:o.qty,_unit:o.unit,_min:o.min,_price:can("prices")?o.price:0,_exp:o.exp||null,_loc:o.loc,_machine:o.machine});if(error)throw error;
+   if(pendingInv!==undefined){let id=typeof newId==="string"?newId:null;
+    if(!id){const{data:row}=await sb.from("items").select("id").eq("lab_id",LAB.id).eq("name",o.name).order("created_at",{ascending:false}).limit(1).maybeSingle();id=(row&&row.id)||null}
+    if(id){try{await saveInv(id,pendingInv)}catch(er2){photoWarn(er2)}}}
+  }
   $("dlg").close();await refresh();render();toast("Article enregistré")
  }catch(er){$("fe").textContent=friendly(er)}})};
 $("csv").onclick=()=>{const P=can("prices"),h=["Nom","Catégorie","Machine","Lot","Code-barres","Quantité","Unité","Seuil"].concat(P?["Prix"]:[],["Péremption","Emplacement"]);
@@ -607,19 +624,64 @@ $("csvfile").onchange=e=>{
 };
 
 /* ---- scanner code-barres ---- */
-let scStream=null,scTimer=null,scCb=null;
+let scStream=null,scTimer=null,scCb=null,scZx=null,zxCtl=null,zxPromise=null;
+function loadZXing(){
+ if(window.ZXing&&window.ZXing.BrowserMultiFormatReader)return Promise.resolve(window.ZXing);
+ if(!zxPromise)zxPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");
+  script.src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js";
+  script.onload=()=>window.ZXing&&window.ZXing.BrowserMultiFormatReader?resolve(window.ZXing):reject(new Error("Lecteur indisponible"));
+  script.onerror=()=>reject(new Error("Lecteur indisponible"));
+  document.head.appendChild(script);
+ });
+ return zxPromise;
+}
 async function scStart(cb,title){
  scCb=cb;$("sct").textContent=title||"Scanner un code-barres";$("sce").textContent="";$("scm").value="";$("scbox").className="scbox";$("scv").style.display="block";$("scp").style.display="none";$("photoPick").hidden=true;$("photoRun").hidden=true;$("scdlg").showModal();
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("sce").textContent="Caméra indisponible. Saisissez le code à la main.";return}
  try{
-  scStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-  const v=$("scv");v.srcObject=scStream;await v.play();
-  if("BarcodeDetector"in window){const det=new BarcodeDetector();
-   const loop=async()=>{if(!scStream)return;try{const r=await det.detect(v);if(r.length&&r[0].rawValue)return scDone(r[0].rawValue)}catch(e){}scTimer=setTimeout(loop,200)};loop()}
-  else $("sce").textContent="Lecture automatique non supportée par ce navigateur. Saisissez le code à la main."
+  scStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+  const v=$("scv");v.srcObject=scStream;try{await v.play()}catch(e){}
+  $("sce").textContent="Placez le code-barres devant la caméra. La lecture est automatique.";
+  const ready=await scDetectStart(v);
+  if(!ready)$("sce").textContent="Lecture automatique non disponible sur ce navigateur. Saisissez le code à la main.";
  }catch(e){$("sce").textContent="Caméra impossible : "+(e.name==="NotAllowedError"?"autorisation refusée.":e.message)}}
-function scStop(){clearTimeout(scTimer);if(scStream){scStream.getTracks().forEach(t=>t.stop());scStream=null}$("scv").srcObject=null}
-function scDone(code){const cb=scCb;scStop();$("scdlg").close();if(cb&&code)cb(String(code).trim())}
+/* lecture rapide : BarcodeDetector si le navigateur l’a, sinon ZXing */
+async function scDetectStart(v){
+ if("BarcodeDetector"in window){
+  try{
+   let formats=[];
+   try{formats=await BarcodeDetector.getSupportedFormats()}catch(e){}
+   const want=["code_128","ean_13","ean_8","code_39","upc_a","upc_e","itf","qr_code"].filter(f=>!formats.length||formats.includes(f));
+   const det=new BarcodeDetector(want.length?{formats:want}:undefined);
+   const loop=async()=>{
+    if(!scStream||!scCb)return;
+    let value="";
+    if(v.readyState>=2&&v.videoWidth){try{const r=await det.detect(v);if(r&&r.length)value=r[0].rawValue||""}catch(e){}}
+    if(value)return scDone(value);
+    scTimer=setTimeout(loop,60);
+   };
+   loop();return true;
+  }catch(e){}
+ }
+ return scZxStart(v);
+}
+async function scZxStart(v){
+ try{
+  const Z=await loadZXing();
+  const hints=new Map();
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.CODE_39,Z.BarcodeFormat.UPC_A,Z.BarcodeFormat.UPC_E,Z.BarcodeFormat.ITF,Z.BarcodeFormat.QR_CODE]);
+  scZx=new Z.BrowserMultiFormatReader(hints,80);
+  zxCtl=await scZx.decodeFromVideoElement(v,r=>{const t=r&&r.getText&&r.getText();if(t)scDone(t)});
+  return true;
+ }catch(e){try{scZx&&scZx.reset()}catch(e2){}scZx=null;return false}
+}
+function scStop(){clearTimeout(scTimer);scTimer=null;
+ if(zxCtl){try{zxCtl.stop()}catch(e){}zxCtl=null}
+ if(scZx){try{scZx.reset()}catch(e){}scZx=null}
+ if(scStream){scStream.getTracks().forEach(t=>t.stop());scStream=null}
+ const v=$("scv");try{v.pause()}catch(e){};try{v.srcObject=null}catch(e){}}
+function scDone(code){if(!scCb)return;const cb=scCb;scCb=null;scStop();$("scdlg").close();if(code)cb(String(code).trim())}
 $("photoPick").onclick=()=>{$("photoFile").click()};
 $("cameraPick").onclick=()=>{$("cameraFile").click()};
 function loadPhoto(e){
@@ -728,6 +790,55 @@ function stockCodeDone(c){
  if(!can("move")){alert(i.name+" : "+i.qty+" "+i.unit);return}
  openMove(i,"out","Utiliser : "+i.name+" (reste "+i.qty+" "+i.unit+")")
 }
+
+/* ---- photo de la facture (bon de livraison) ---- */
+let pendingInv=undefined,invNameText="",invItem=null;
+function compressImage(file,max,quality){
+ return new Promise((resolve,reject)=>{
+  const img=new Image(),url=URL.createObjectURL(file);
+  img.onload=()=>{try{
+   const k=Math.min(1,max/Math.max(img.width,img.height));
+   const w=Math.max(1,Math.round(img.width*k)),h=Math.max(1,Math.round(img.height*k));
+   const c=document.createElement("canvas");c.width=w;c.height=h;
+   const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
+   resolve(c.toDataURL("image/jpeg",quality));
+  }catch(e){reject(new Error("Image illisible."))}finally{URL.revokeObjectURL(url)}};
+  img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Image illisible."))};
+  img.src=url});
+}
+function invPreview(data){const p=$("invprev");
+ if(data){p.src=data;p.hidden=false;$("invclear").hidden=false;$("invname").textContent=invNameText}
+ else{p.removeAttribute("src");p.hidden=true;$("invclear").hidden=true;$("invname").textContent=""}}
+function invErr(er){const m=String((er&&er.message)||er||"");
+ if(/photo/i.test(m)&&/column|colonne|schema|does not exist|n.existe pas/i.test(m))return"La photo de facture n’est pas encore activée dans la base. Exécutez la mise à jour SQL de schema.sql, puis réessayez.";
+ return friendly(er)}
+function photoWarn(er){$("fe").textContent=invErr(er);toast("Article enregistré, mais la photo n’a pas été sauvegardée.")}
+async function saveInv(id,data){
+ const{error}=await sb.from("items").update({photo:data||null}).eq("id",id);if(error)throw error;
+ const it=S.items.find(x=>x.id===id);if(it)it.photo=data||""}
+$("invpick").onclick=()=>$("invfile").click();
+$("invclear").onclick=()=>{pendingInv=null;invNameText="";invPreview("")};
+$("invfile").onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+ if(!/^image\//.test(f.type||"")){$("fe").textContent="Choisissez une image (photo).";return}
+ $("fe").textContent="Préparation de la photo…";
+ try{pendingInv=await compressImage(f,900,0.62);invNameText="Photo prête à enregistrer";invPreview(pendingInv);$("fe").textContent=""}
+ catch(er){$("fe").textContent="Impossible de lire cette photo. Essayez une autre image."}};
+async function openInvoice(i){
+ invItem=i;$("fdt").textContent="Facture — "+i.name;$("fde").textContent="";$("fdmsg").textContent="Chargement…";
+ $("fdimg").hidden=true;$("fdimg").removeAttribute("src");$("fdlg").showModal();
+ try{
+  const{data,error}=await sb.from("items").select("photo").eq("id",i.id).maybeSingle();if(error)throw error;
+  const p=data&&data.photo;
+  if(!p){$("fdmsg").textContent="Aucune facture enregistrée pour cet article. Ajoutez une photo du bon de livraison.";return}
+  $("fdmsg").textContent="";$("fdimg").src=p;$("fdimg").hidden=false;
+ }catch(er){$("fdmsg").textContent="";$("fde").textContent=invErr(er)}}
+$("fdload").onclick=()=>$("fdfile").click();
+$("fdfile").onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f||!invItem)return;
+ $("fde").textContent="";$("fdmsg").textContent="Envoi de la photo…";
+ try{const d=await compressImage(f,900,0.62);await saveInv(invItem.id,d);
+  $("fdimg").src=d;$("fdimg").hidden=false;$("fdmsg").textContent="Photo enregistrée.";render();toast("Facture enregistrée")}
+ catch(er){$("fdmsg").textContent="";$("fde").textContent=invErr(er)}};
+$("fdx").onclick=()=>$("fdlg").close();
 
 /* ---- rapports ---- */
 function sum(pre,type){return S.moves.filter(m=>m.type===type&&ymd(m.t).startsWith(pre)).reduce((a,m)=>a+m.qty*m.price,0)}
