@@ -268,6 +268,14 @@ img,svg{max-width:100%}
 <label id="pl">Prix unitaire<input name="price" type="number" min="0" step="any" value="0"></label>
 <label>Péremption<input name="exp" type="date"></label>
 <label>Emplacement<input name="loc" maxlength="200"></label>
+<div class="f" id="rgrow"><span>Réactif en deux parties R1 / R2 (facultatif)</span>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:4px">
+<label>R1 par boîte<input name="r1box" type="number" min="0" step="any" value="0"></label>
+<label>R2 par boîte<input name="r2box" type="number" min="0" step="any" value="0"></label>
+<label>R1 restant<input name="r1" type="number" min="0" step="any" value="0"></label>
+<label>R2 restant<input name="r2" type="number" min="0" step="any" value="0"></label>
+</div>
+<p class="sub" style="margin:4px 0 0">Exemple : 4 R1 et 2 R2 par boîte. La quantité compte les boîtes fermées. À la réception d’une boîte, les R1/R2 sont ajoutés par « Ouvrir une boîte ».</p></div>
 <div class="f" id="invrow"><span>Photo de la facture (facultatif)</span><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px"><button type="button" id="invpick">Choisir une photo</button><button type="button" id="invclear" hidden>Retirer la photo</button><span class="sub" id="invname"></span></div><img id="invprev" alt="Aperçu de la facture" hidden><p class="sub" style="margin:4px 0 0">Gardez la photo du bon de livraison ou de la facture. Si un produit pose un problème, ouvrez la fiche et regardez la facture.</p><input id="invfile" type="file" accept="image/*" hidden></div>
 <div class="err f" id="fe"></div>
 <div class="act"><button type="button" data-close>Annuler</button><button class="p">Enregistrer</button></div></form></dialog>
@@ -278,6 +286,12 @@ img,svg{max-width:100%}
 <label id="mpl" class="f">Prix unitaire<input name="p" type="number" min="0" step="any" value="0"></label>
 <div class="err f" id="me"></div>
 <div class="act"><button type="button" data-close>Annuler</button><button class="p">Valider</button></div></form></dialog>
+
+<dialog id="rdlg"><div style="display:grid;gap:10px"><h2 id="rdt" style="margin:0">Réactif</h2>
+<p style="margin:0" id="rdinfo"></p>
+<div id="rdbtns" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+<div class="err" id="rde"></div>
+<div class="act"><button type="button" id="rdx">Fermer</button></div></div></dialog>
 
 <dialog id="scdlg"><div style="display:grid;gap:10px"><h2 id="sct" style="margin:0">Scanner un code-barres</h2>
 <div class="scbox" id="scbox"><video id="scv" playsinline muted></video><img id="scp" alt="Photo à analyser"></div>
@@ -451,7 +465,7 @@ async function refresh(){
   (P&&R)?pages(()=>sb.from("move_prices").select("move_id,price").order("move_id"),5):[],
   me.role==="owner"?pages(()=>sb.from("members").select("*").order("created_at")):[]]);
  const pm={};prices.forEach(p=>pm[p.item_id]=+p.price);const mp={};mprices.forEach(x=>mp[x.move_id]=+x.price);
- S.items=items.map(i=>({id:i.id,name:i.name,cat:i.cat||"",lot:i.lot||"",code:i.code||"",qty:+i.qty,unit:i.unit,min:+i.min_qty,exp:i.exp||"",loc:i.loc||"",machine:i.machine||"",photo:i.photo||"",price:pm[i.id]??0}));
+ S.items=items.map(i=>({id:i.id,name:i.name,cat:i.cat||"",lot:i.lot||"",code:i.code||"",qty:+i.qty,unit:i.unit,min:+i.min_qty,exp:i.exp||"",loc:i.loc||"",machine:i.machine||"",photo:i.photo||"",r1:+i.r1||0,r2:+i.r2||0,r1box:+i.r1_box||0,r2box:+i.r2_box||0,price:pm[i.id]??0}));
  S.moves=moves.map(m=>({t:Date.parse(m.created_at),id:m.item_id,name:m.item_name,type:m.type,qty:+m.qty,price:mp[m.id]??0,by:m.by_name||""}));
  S.members=members;
  $("sync").textContent="Synchronisé "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
@@ -472,7 +486,7 @@ function go(t){tab=t;["t-stock","t-mach","t-srep","t-rep","t-usr","t-set"].forEa
  [...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.t===t));render()}
 $("nav").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.t)};
 function render(){if(!me)return;({"t-stock":renderStock,"t-mach":renderMach,"t-srep":renderSrep,"t-rep":renderRep,"t-usr":renderUsers,"t-set":renderSet})[tab]()}
-function status(i){const t=ymd(Date.now());if(i.exp&&i.exp<t)return["exp","Périmé","bad"];if(+i.qty<=0)return["out","Rupture","bad"];if(i.exp&&(new Date(i.exp)-new Date(t))/864e5<=30)return["soon","Péremption proche","warn"];if(+i.qty<=+i.min)return["low","Stock bas","warn"];return["ok","OK","ok"]}
+function status(i){const t=ymd(Date.now()),empty=+i.qty<=0&&!i.r1&&!i.r2;if(i.exp&&i.exp<t)return["exp","Périmé","bad"];if(empty)return["out","Rupture","bad"];if(i.exp&&(new Date(i.exp)-new Date(t))/864e5<=30)return["soon","Péremption proche","warn"];if(+i.qty<=+i.min&&!i.r1&&!i.r2)return["low","Stock bas","warn"];return["ok","OK","ok"]}
 function lowItems(){return S.items.filter(i=>{const s=status(i)[0];return s==="low"||s==="out"})}
 function checkLow(){if(!("Notification"in window)||Notification.permission!=="granted")return;
  lowItems().forEach(i=>{const k=i.id+":"+i.qty;if(notified.has(k))return;notified.add(k);try{new Notification("Stock bas : "+i.name,{body:"Il reste "+i.qty+" "+i.unit+" (seuil "+i.min+")"})}catch(e){}})}
@@ -494,16 +508,16 @@ function renderStock(){const P=can("prices"),q=$("q").value.toLowerCase(),c=$("c
  const M=can("move");
  $("rows").innerHTML=list.map(i=>{const s=status(i);
  return`<tr><td data-l="Article"><span><b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}</div></span></td><td data-l="Machine">${esc(i.machine)||"—"}</td>
-<td data-l="Quantité"><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span>${esc(i.qty)} ${esc(i.unit)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div></td>
+<td data-l="Quantité"><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span>${esc(i.qty)} ${esc(i.unit)}${rgSub(i)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div></td>
 <td data-l="Seuil min.">${esc(i.min)}</td>${P?`<td data-l="Prix">${fmt(i.price)}</td>`:""}<td data-l="Péremption">${esc(i.exp)||"—"}</td><td data-l="Emplacement">${esc(i.loc)||"—"}</td><td data-l="État"><span class="tag ${s[2]}">${s[1]}</span></td>
-<td data-l="" style="white-space:nowrap">${i.photo?`<button class="sm" data-a="inv" data-id="${esc(i.id)}" title="Voir la facture" aria-label="Voir la facture">🧾</button> `:""}${i.code?`<button class="sm" data-a="bc" data-id="${esc(i.id)}" title="Imprimer le code-barres" aria-label="Imprimer le code-barres">🏷️</button> `:""}${can("edit")?`<button class="sm" data-a="edit" data-id="${esc(i.id)}">Modifier</button> `:""}${can("del")?`<button class="sm" data-a="del" data-id="${esc(i.id)}">Supprimer</button>`:""}</td></tr>`}).join("");
+<td data-l="" style="white-space:nowrap">${M&&hasRg(i)?`<button class="sm" data-a="rg" data-id="${esc(i.id)}" title="Utiliser R1 / R2" aria-label="Utiliser R1 ou R2">🧪</button> `:""}${i.photo?`<button class="sm" data-a="inv" data-id="${esc(i.id)}" title="Voir la facture" aria-label="Voir la facture">🧾</button> `:""}${i.code?`<button class="sm" data-a="bc" data-id="${esc(i.id)}" title="Imprimer le code-barres" aria-label="Imprimer le code-barres">🏷️</button> `:""}${can("edit")?`<button class="sm" data-a="edit" data-id="${esc(i.id)}">Modifier</button> `:""}${can("del")?`<button class="sm" data-a="del" data-id="${esc(i.id)}">Supprimer</button>`:""}</td></tr>`}).join("");
  $("empty").hidden=list.length>0}
 function renderMach(){const M=can("move"),g={};
  S.items.forEach(i=>{const k=i.machine||"Sans machine";(g[k]=g[k]||[]).push(i)});
  const keys=Object.keys(g).sort((a,b)=>a==="Sans machine"?1:b==="Sans machine"?-1:a.localeCompare(b));
  $("machwrap").innerHTML=keys.length?keys.map(k=>{const arr=g[k],lows=arr.filter(i=>{const s=status(i)[0];return s!=="ok"}).length;
   return`<div class="box mg"><h2><span>${esc(k)}</span><span class="sub">${arr.length} article${arr.length>1?"s":""}${lows?" · "+lows+" à surveiller":""}</span></h2>`+arr.map(i=>{const s=status(i);
-  return`<div class="mrow"><div><b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}</div></div><div class="r"><span class="tag ${s[2]}">${s[1]}</span><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span><b>${esc(i.qty)}</b> ${esc(i.unit)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div></div></div>`}).join("")+`</div>`}).join(""):'<div class="empty">Aucun article.</div>'}
+  return`<div class="mrow"><div><b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}${rgSub(i)}</div></div><div class="r"><span class="tag ${s[2]}">${s[1]}</span><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span><b>${esc(i.qty)}</b> ${esc(i.unit)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div></div></div>`}).join("")+`</div>`}).join(""):'<div class="empty">Aucun article.</div>'}
 
 $("alerts").onclick=e=>{if(e.target.id==="nbtn")Notification.requestPermission().then(()=>{checkLow();renderStock()})};
 $("stats").onclick=e=>{const b=e.target.closest("button");if(b){filter=filter===b.dataset.f?"":b.dataset.f;renderStock()}};
@@ -515,6 +529,33 @@ function openMove(i,type,title){moveRef={id:i.id};const f=$("mf");f.reset();f.t.
  $("mt").textContent=title||((type==="in"?"Entrée : ":"Sortie : ")+i.name+" (reste "+i.qty+" "+i.unit+")");
  $("mpl").hidden=!(can("prices")&&type==="in");$("mdlg").showModal()}
 $("mf").t.onchange=e=>{$("mpl").hidden=!(can("prices")&&e.target.value==="in")};
+
+/* ---- réactifs R1 / R2 : une boîte de Lipase = 4 R1 et 2 R2 ---- */
+let rgId=null;
+function hasRg(i){return !!(i&&(+i.r1box>0||+i.r2box>0||+i.r1>0||+i.r2>0))}
+function rgSub(i){if(!hasRg(i))return"";return `<div class="sub">${+i.r1||0} R1 · ${+i.r2||0} R2</div>`}
+function rgErr(er){
+ if(er&&/PGRST20[24]|42703|42883/.test(er.code))return"Les R1/R2 ne sont pas encore activés dans la base : exécutez la mise à jour SQL (R1/R2).";
+ return friendly(er)}
+function openReagent(i){rgId=i.id;$("rdt").textContent=i.name;$("rde").textContent="";drawReagent();$("rdlg").showModal()}
+function drawReagent(){
+ const i=S.items.find(x=>x.id===rgId);if(!i)return;
+ const q=+i.qty||0,r1=+i.r1||0,r2=+i.r2||0;
+ $("rdinfo").innerHTML=`${q} boîte${q>1?"s":""} fermée${q>1?"s":""} · boîte ouverte : <b>${r1} R1</b>, <b>${r2} R2</b>`+(r1<=0&&r2<=0&&q>0?`<div class="sub">Ouvrez une boîte pour prendre un R1 ou un R2.</div>`:"");
+ let h="";
+ if(+i.r1box>0||r1>0)h+=`<button class="p" data-rg="r1" ${r1<=0?"disabled":""}>Utiliser R1 (${r1})</button>`;
+ if(+i.r2box>0||r2>0)h+=`<button class="p" data-rg="r2" ${r2<=0?"disabled":""}>Utiliser R2 (${r2})</button>`;
+ h+=`<button data-rg="box" ${q<1?"disabled":""}>Ouvrir une boîte</button>`;
+ $("rdbtns").innerHTML=h}
+$("rdbtns").onclick=e=>{const b=e.target.closest("button[data-rg]");if(b&&!b.disabled)rgMove(b.dataset.rg)};
+function rgMove(part){
+ $("rde").textContent="";
+ busy(null,async()=>{try{
+  const{data,error}=await sb.rpc("use_reagent",{_item:rgId,_part:part});if(error)throw error;
+  await refresh();drawReagent();render();
+  toast(part==="box"?"Boîte ouverte : "+data.r1+" R1, "+data.r2+" R2":part==="r1"?"R1 utilisé : reste "+data.r1+" R1":"R2 utilisé : reste "+data.r2+" R2");
+ }catch(er){$("rde").textContent=rgErr(er)}})}
+$("rdx").onclick=()=>$("rdlg").close();
 /* ---- étiquettes de code-barres (impression) ---- */
 function printLabels(list){
  if(typeof JsBarcode!=="function"){toast("La bibliothèque des codes-barres ne charge pas. Vérifiez internet, puis réessayez.");return}
@@ -530,6 +571,7 @@ function printLabels(list){
 $("bcprint").onclick=()=>printLabels(lastList);
 function rowAction(e){const b=e.target.closest("button");if(!b||!b.dataset.id)return;const id=b.dataset.id,i=S.items.find(x=>x.id===id),a=b.dataset.a;if(!i)return;
  if(a==="bc")return printLabels([i]);
+ if(a==="rg")return openReagent(i);
  if(a==="inv")return openInvoice(i);
  if(a==="edit")return openItem(i);
  if(a==="del"){if(!confirm("Supprimer « "+i.name+" » ?"))return;
@@ -545,12 +587,14 @@ $("mf").onsubmit=e=>{e.preventDefault();const f=e.target,q=+f.q.value,type=f.t.v
  }catch(er){$("me").textContent=friendly(er)}})};
 function openItem(i){editId=i?i.id:null;const f=$("f");f.reset();$("fe").textContent="";f.cat.innerHTML=CATS.map(c=>`<option>${c}</option>`).join("");
  if(i)["name","cat","lot","code","qty","unit","min","price","exp","loc","machine"].forEach(k=>f[k].value=i[k]??"");
+ f.r1box.value=i?i.r1box||0:0;f.r2box.value=i?i.r2box||0:0;f.r1.value=i?i.r1||0:0;f.r2.value=i?i.r2||0:0;
  pendingInv=undefined;invPreview(i?i.photo||"":"",i&&i.photo?"Photo déjà enregistrée":"");
  $("dlg").showModal()}
 $("add").onclick=()=>openItem();
 $("f").onsubmit=e=>{e.preventDefault();const f=e.target;
  const o={name:f.name.value.trim(),cat:f.cat.value,lot:f.lot.value.trim(),code:f.code.value.trim(),qty:+f.qty.value,unit:f.unit.value.trim()||"pcs",min:+f.min.value||0,exp:f.exp.value,loc:f.loc.value.trim(),machine:f.machine.value.trim(),price:+f.price.value||0};
  if(!o.name)return;
+ const rg={r1box:+f.r1box.value||0,r2box:+f.r2box.value||0,r1:+f.r1.value||0,r2:+f.r2.value||0};
  busy(f.querySelector("button.p"),async()=>{
   let id=editId,warn="";
   try{
@@ -563,6 +607,11 @@ $("f").onsubmit=e=>{e.preventDefault();const f=e.target;
     id=typeof data==="string"?data:null;
    }
   }catch(er){$("fe").textContent=friendly(er);return}
+  const old=S.items.find(x=>x.id===id)||{};
+  if(id&&(rg.r1||rg.r2||rg.r1box||rg.r2box||old.r1||old.r2||old.r1box||old.r2box)){
+   try{const{error}=await sb.from("items").update({r1:rg.r1,r2:rg.r2,r1_box:rg.r1box,r2_box:rg.r2box}).eq("id",id);if(error)throw error}
+   catch(er3){console.warn("r1r2",er3);warn="Les R1/R2 n’ont pas été sauvegardés. "+rgErr(er3)+" "}
+  }
   if(pendingInv!==undefined){
    if(id){try{await saveInv(id,pendingInv)}catch(er2){console.warn("photo",er2);warn="La photo n’a pas été sauvegardée. "+invErr(er2)}}
    else warn="La photo n’a pas été sauvegardée.";
@@ -789,6 +838,7 @@ function stockCodeDone(c){
  const i=S.items.find(x=>x.code&&x.code===c);
  if(!i){if(can("add")){if(confirm("Code "+c+" inconnu. Créer un article avec ce code ?")){openItem();$("f").code.value=c}}else alert("Code "+c+" inconnu.");return}
  if(!can("move")){alert(i.name+" : "+i.qty+" "+i.unit);return}
+ if(hasRg(i))return openReagent(i);
  openMove(i,"out","Utiliser : "+i.name+" (reste "+i.qty+" "+i.unit+")")
 }
 

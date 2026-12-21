@@ -42,6 +42,10 @@ create table public.items (
   loc         text check (char_length(loc) <= 200),
   machine     text check (char_length(machine) <= 100),
   photo       text, -- photo de la facture (image JPEG, data URL base64)
+  r1      numeric not null default 0 check (r1 >= 0),     -- R1 restants dans la boite ouverte
+  r2      numeric not null default 0 check (r2 >= 0),     -- R2 restants dans la boite ouverte
+  r1_box  numeric not null default 0 check (r1_box >= 0), -- R1 dans une boite fermee
+  r2_box  numeric not null default 0 check (r2_box >= 0), -- R2 dans une boite fermee
   created_at  timestamptz not null default now()
 );
 create index items_lab_idx on public.items (lab_id);
@@ -153,7 +157,7 @@ grant select on public.labs to authenticated;
 grant update (name, cur) on public.labs to authenticated;
 grant select on public.members to authenticated;
 grant select, delete on public.items to authenticated;
-grant update (name, cat, lot, code, qty, unit, min_qty, exp, loc, machine, photo) on public.items to authenticated;
+grant update (name, cat, lot, code, qty, unit, min_qty, exp, loc, machine, photo, r1, r2, r1_box, r2_box) on public.items to authenticated;
 grant select, insert, update on public.item_prices to authenticated;
 grant select on public.moves to authenticated;
 grant select on public.move_prices to authenticated;
@@ -311,6 +315,50 @@ begin
   return _newq;
 end $$;
 
+-- Utiliser un R1, un R2, ou ouvrir une boite fermee (reactif en deux parties).
+-- R1 par boite et R2 par boite sont dans r1_box / r2_box ; les restants
+-- de la boite ouverte sont dans r1 / r2. La quantite (qty) compte les boites
+-- fermees. Renvoie les nouveaux restants.
+create function public.use_reagent(_item uuid, _part text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  _it  public.items%rowtype;
+  _uid uuid := auth.uid();
+  _by  text;
+  _nm  text;
+  _q numeric;
+  _r1 numeric;
+  _r2 numeric;
+begin
+  if _part not in ('r1', 'r2', 'box') then raise exception 'Choix invalide'; end if;
+  select * into _it from public.items where id = _item for update;
+  if not found then raise exception 'Article introuvable'; end if;
+  select name into _by from public.members where user_id = _uid and lab_id = _it.lab_id;
+  if _by is null or not public.has_perm(_it.lab_id, 'move') then raise exception 'Permission refusee'; end if;
+
+  if _part = 'box' then
+    if _it.qty < 1 then raise exception 'Aucune boite fermee'; end if;
+    update public.items set qty = qty - 1, r1 = r1 + _it.r1_box, r2 = r2 + _it.r2_box
+     where id = _item returning qty, r1, r2 into _q, _r1, _r2;
+    _nm := _it.name || ' - boite ouverte';
+  elsif _part = 'r1' then
+    if _it.r1 < 1 then raise exception 'Plus de R1 : ouvrez une boite'; end if;
+    update public.items set r1 = r1 - 1 where id = _item returning qty, r1, r2 into _q, _r1, _r2;
+    _nm := _it.name || ' - R1';
+  else
+    if _it.r2 < 1 then raise exception 'Plus de R2 : ouvrez une boite'; end if;
+    update public.items set r2 = r2 - 1 where id = _item returning qty, r1, r2 into _q, _r1, _r2;
+    _nm := _it.name || ' - R2';
+  end if;
+
+  insert into public.moves (lab_id, item_id, item_name, type, qty, by_user, by_name)
+  values (_it.lab_id, _item, left(_nm, 200), 'out', 1, _uid, _by);
+
+  return jsonb_build_object('qty', _q, 'r1', _r1, 'r2', _r2);
+end $$;
+revoke all on function public.use_reagent(uuid, text) from public, anon;
+grant execute on function public.use_reagent(uuid, text) to authenticated;
+
 -- ---------- Seules les fonctions utiles sont appelables, et seulement par les comptes connectes ----------
 
 revoke all on function public.is_member(uuid)            from public, anon;
@@ -335,12 +383,56 @@ grant execute on function public.create_item(text, text, text, text, numeric, te
 grant execute on function public.record_move(uuid, text, numeric, numeric) to authenticated;
 
 -- =====================================================================
--- Mise a jour : photo de la facture sur chaque article.
--- A coller seul dans SQL Editor si la base existe deja.
+-- Mise a jour : photo de la facture et R1 / R2 des reactifs.
+-- A coller seul dans SQL Editor si la base existe deja, puis appuyer sur Run.
 -- =====================================================================
 
 alter table public.items add column if not exists photo text;
-grant update (photo) on public.items to authenticated;
+alter table public.items add column if not exists r1     numeric not null default 0;
+alter table public.items add column if not exists r2     numeric not null default 0;
+alter table public.items add column if not exists r1_box numeric not null default 0;
+alter table public.items add column if not exists r2_box numeric not null default 0;
+grant update (photo, r1, r2, r1_box, r2_box) on public.items to authenticated;
+
+create or replace function public.use_reagent(_item uuid, _part text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  _it  public.items%rowtype;
+  _uid uuid := auth.uid();
+  _by  text;
+  _nm  text;
+  _q numeric;
+  _r1 numeric;
+  _r2 numeric;
+begin
+  if _part not in ('r1', 'r2', 'box') then raise exception 'Choix invalide'; end if;
+  select * into _it from public.items where id = _item for update;
+  if not found then raise exception 'Article introuvable'; end if;
+  select name into _by from public.members where user_id = _uid and lab_id = _it.lab_id;
+  if _by is null or not public.has_perm(_it.lab_id, 'move') then raise exception 'Permission refusee'; end if;
+
+  if _part = 'box' then
+    if _it.qty < 1 then raise exception 'Aucune boite fermee'; end if;
+    update public.items set qty = qty - 1, r1 = r1 + _it.r1_box, r2 = r2 + _it.r2_box
+     where id = _item returning qty, r1, r2 into _q, _r1, _r2;
+    _nm := _it.name || ' - boite ouverte';
+  elsif _part = 'r1' then
+    if _it.r1 < 1 then raise exception 'Plus de R1 : ouvrez une boite'; end if;
+    update public.items set r1 = r1 - 1 where id = _item returning qty, r1, r2 into _q, _r1, _r2;
+    _nm := _it.name || ' - R1';
+  else
+    if _it.r2 < 1 then raise exception 'Plus de R2 : ouvrez une boite'; end if;
+    update public.items set r2 = r2 - 1 where id = _item returning qty, r1, r2 into _q, _r1, _r2;
+    _nm := _it.name || ' - R2';
+  end if;
+
+  insert into public.moves (lab_id, item_id, item_name, type, qty, by_user, by_name)
+  values (_it.lab_id, _item, left(_nm, 200), 'out', 1, _uid, _by);
+
+  return jsonb_build_object('qty', _q, 'r1', _r1, 'r2', _r2);
+end $$;
+revoke all on function public.use_reagent(uuid, text) from public, anon;
+grant execute on function public.use_reagent(uuid, text) to authenticated;
 
 -- =====================================================================
 -- Code d'inscription (ajout) : lisible sans connexion pour l'ecran de
