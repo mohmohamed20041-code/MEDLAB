@@ -559,3 +559,40 @@ alter table public.code_requests enable row level security;
 create index if not exists code_requests_email_idx
   on public.code_requests (email, created_at desc);
 revoke all on table public.code_requests from public, anon, authenticated;
+
+-- =====================================================================
+-- Creation d'un code d'abonnement par le proprietaire (sans e-mail).
+-- Parametres -> "Codes d'abonnement" -> Creer un code, puis envoyer le
+-- code au client (WhatsApp ou e-mail). A coller seul dans SQL Editor.
+-- =====================================================================
+
+create or replace function public.create_code(_plan text, _days int default 30, _note text default null)
+returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  _lab uuid;
+  _p text := lower(coalesce(_plan, 'mois'));
+  _d int;
+  _c text;
+  _i int;
+begin
+  select lab_id into _lab from public.members where user_id = auth.uid() and role = 'owner';
+  if _lab is null then raise exception 'Reserve au proprietaire du laboratoire'; end if;
+  if _p not in ('mois', 'an', 'perso') then raise exception 'Plan invalide'; end if;
+  _d := case when _p = 'an' then 365 when _p = 'mois' then 30 else coalesce(_days, 0) end;
+  if _d < 1 or _d > 3650 then raise exception 'Duree invalide (1 a 3650 jours)'; end if;
+
+  for _i in 1..5 loop
+    _c := 'MED-' || upper(substr(md5(random()::text), 1, 4)) || '-' || upper(substr(md5(random()::text), 1, 4));
+    begin
+      insert into public.codes (code, plan, days, note)
+      values (_c, _p, _d, nullif(left(trim(coalesce(_note, '')), 120), ''));
+      return _c;
+    exception when unique_violation then
+      null;
+    end;
+  end loop;
+  raise exception 'Reessayez';
+end $$;
+revoke all on function public.create_code(text, int, text) from public, anon;
+grant execute on function public.create_code(text, int, text) to authenticated;

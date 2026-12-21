@@ -246,6 +246,15 @@ img,svg{max-width:100%}
 <label>Devise<input id="cur"></label>
 <div class="act" style="justify-content:flex-start"><button class="p" id="ssave">Enregistrer</button></div>
 <div class="err" id="se"></div></div></div>
+<div class="box" id="setcodes" style="max-width:520px;margin-top:12px"><div style="display:grid;gap:10px">
+<h2 style="margin:0">Codes d’abonnement</h2>
+<p class="sub" style="margin:0">Créez un code, puis envoyez-le au client (WhatsApp ou e-mail). Le client l’entre à la création de son laboratoire. Un code sert une seule fois et prolonge l’abonnement en cours.</p>
+<label>Durée<select id="codeplan"><option value="mois">1 mois — 30 jours</option><option value="an">1 an — 365 jours</option><option value="perso">Nombre de jours…</option></select></label>
+<label id="codedaysrow" hidden>Nombre de jours<input id="codedays" type="number" min="1" max="3650" value="90"></label>
+<label>Note (facultatif, ex. nom du client)<input id="codenote" maxlength="120"></label>
+<div class="act" style="justify-content:flex-start"><button class="p" id="codeadd">Créer un code</button></div>
+<div id="coderes" hidden><p class="sub" style="margin:0">Code créé. Envoyez-le au client.</p><span style="display:flex;gap:6px"><input id="codeout" readonly><button type="button" id="codecopy">Copier</button></span></div>
+<div class="err" id="codee"></div></div></div>
 <div class="box" style="max-width:520px;margin-top:12px"><div style="display:grid;gap:10px">
 <h2 style="margin:0">Code d’inscription</h2>
 <p class="sub" style="margin:0">Les clients entrent ce code seulement pour créer un nouveau laboratoire. À la connexion, le code n’est plus demandé. Donnez-le après le paiement. Le code actuel s’affiche ici.</p>
@@ -432,18 +441,24 @@ $("af").onsubmit=e=>{e.preventDefault();busy($("ab"),async()=>{$("ae").textConte
  }catch(er){if(lastCodeErr){try{await sb.auth.signOut()}catch(e){}}
   $("ae").textContent=friendly(er)}})};
 $("out").onclick=async()=>{await sb.auth.signOut();me=null;LAB=null;showAuth("login")};
+const planName=p=>p==="an"?"1 an (365 jours)":p==="perso"?"sur mesure":"1 mois (30 jours)";
+const waLink=t=>"https://wa.me/213540630996?text="+encodeURIComponent(t);
 $("reqf").onsubmit=e=>{e.preventDefault();busy($("rbt"),async()=>{
  const em=$("rem").value.trim(),plan=$("rpl").value,r=$("rerr");
- r.style.color="";
+ r.style.color="";r.textContent="";
  try{
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(em))throw new Error("Entrez un e-mail valide.");
-  const res=await fetch(MAIL_URL,{method:"POST",headers:{"content-type":"application/json",apikey:SB_KEY},body:JSON.stringify({action:"request",email:em,plan})});
-  let d={};try{d=await res.json()}catch(e){}
-  if(!res.ok||!d.ok)throw new Error(d.error||"Le service e-mail n’est pas encore activé. Écrivez au service WhatsApp "+SVC_PHONE+".");
   $("aem").value=em;try{localStorage.setItem("reqmail",em)}catch(e){}
-  r.style.color="var(--ok)";r.textContent="Demande envoyée. Après le paiement, le code arrive à "+em+".";
- }catch(er){const m=String((er&&er.message)||er||"");
-  r.textContent=/Failed to fetch|NetworkError|Load failed|fetch/i.test(m)?"Le service e-mail n’est pas encore activé. Écrivez au service WhatsApp "+SVC_PHONE+".":friendly(er)}
+  /* 1. envoi par e-mail si la fonction est deployee */
+  let d={},ok=false;
+  try{const res=await fetch(MAIL_URL,{method:"POST",headers:{"content-type":"application/json",apikey:SB_KEY},body:JSON.stringify({action:"request",email:em,plan})});try{d=await res.json()}catch(e2){}ok=res.ok&&!!d.ok}catch(e2){}
+  if(ok){r.style.color="var(--ok)";r.textContent="Demande envoyée. Après le paiement, le code arrive à "+em+".";return}
+  /* 2. sinon : demande par WhatsApp au service */
+  const msg="Bonjour, je demande un code MEDLAB.\nE-mail : "+em+"\nAbonnement : "+planName(plan)+".";
+  r.style.color="var(--ok)";
+  r.innerHTML="Le service e-mail n’est pas encore actif. Envoyez la demande sur WhatsApp : <a href=\""+esc(waLink(msg))+"\" target=\"_blank\" rel=\"noopener\">demander mon code</a>.";
+  window.open(waLink(msg),"_blank");
+ }catch(er){r.textContent=friendly(er)}
 })};
 
 /* ---- chargement des données ---- */
@@ -480,7 +495,7 @@ function enter(){$("boot").hidden=true;$("auth").hidden=true;$("app").hidden=fal
  const tabs=[["t-stock","\uD83D\uDCE6 Stock"],["t-mach","\uD83D\uDD2C Machines"]];if(can("reports"))tabs.push(["t-srep","\uD83D\uDCC4 Rapport"],["t-rep","\uD83D\uDCCA Rapports"]);if(me.role==="owner")tabs.push(["t-usr","\uD83D\uDC65 Comptes"]);tabs.push(["t-set","\u2699\uFE0F Paramètres"]);
  $("nav").innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join("");
  $("cat").innerHTML='<option value="">Toutes catégories</option>'+CATS.map(c=>`<option>${c}</option>`).join("");
- $("add").hidden=!can("add");$("csvimp").hidden=!can("add");$("pl").hidden=!can("prices");$("setlab").hidden=me.role!=="owner";
+ $("add").hidden=!can("add");$("csvimp").hidden=!can("add");$("pl").hidden=!can("prices");$("setlab").hidden=me.role!=="owner";$("setcodes").hidden=me.role!=="owner";
  if(!tabs.some(t=>t[0]===tab))tab="t-stock";go(tab)}
 function go(t){tab=t;["t-stock","t-mach","t-srep","t-rep","t-usr","t-set"].forEach(s=>$(s).hidden=s!==t);
  [...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.t===t));render()}
@@ -1024,6 +1039,18 @@ $("ssave").onclick=()=>busy($("ssave"),async()=>{try{
  const{data,error}=await sb.from("labs").update({name,cur:cur||"DA"}).eq("id",LAB.id).select("id");if(error)throw error;if(!data.length)throw new Error("Permission refusée.");
  LAB.name=name;S.cur=cur||"DA";$("labname").textContent=name;$("se").textContent="";toast("Enregistré")
 }catch(er){$("se").textContent=friendly(er)}});
+/* ---- creation d'un code d'abonnement (proprietaire) ---- */
+$("codeplan").onchange=()=>{$("codedaysrow").hidden=$("codeplan").value!=="perso"};
+$("codeadd").onclick=()=>busy($("codeadd"),async()=>{
+ $("codee").textContent="";$("coderes").hidden=true;
+ try{
+  const plan=$("codeplan").value,days=+$("codedays").value||0;
+  const{data,error}=await sb.rpc("create_code",{_plan:plan,_days:days,_note:$("codenote").value.trim()});
+  if(error)throw error;
+  $("codeout").value=data;$("coderes").hidden=false;toast("Code créé : "+data);
+ }catch(er){const m=String((er&&er.message)||er||"");
+  $("codee").textContent=/create_code|schema cache|Could not find|does not exist/i.test(m)?"La création de codes n’est pas encore activée dans la base : exécutez le bloc SQL « Création de codes ».":friendly(er)}});
+$("codecopy").onclick=async()=>{try{await navigator.clipboard.writeText($("codeout").value);toast("Code copié")}catch(e){$("codeout").select();try{document.execCommand("copy");toast("Code copié")}catch(e2){}}};
 $("pwb").onclick=()=>{$("pf").reset();$("pe").textContent="";$("pdlg").showModal()};
 $("pf").onsubmit=e=>{e.preventDefault();const f=e.target;
  if(f.a.value!==f.b.value){$("pe").textContent="Les mots de passe ne correspondent pas.";return}

@@ -1,10 +1,33 @@
-# Codes d’abonnement par e-mail — mise en route
+# Codes d’abonnement — mise en route
 
 Le client demande un code d’un mois ou d’un an depuis l’écran de connexion.
 La demande vous arrive par e-mail. Après le paiement, vous appuyez sur un bouton
 dans cet e-mail : le code est créé et il part automatiquement au client par e-mail.
 
 Plus besoin du bot WhatsApp, ni d’un deuxième numéro de téléphone.
+
+## Méthode simple (sans e-mail, elle marche tout de suite)
+
+1. Le client ouvre MEDLAB, choisit « 1 mois » ou « 1 an », entre son e-mail,
+   puis appuie sur « Demander un code par e-mail ». Le service e-mail n’étant
+   pas encore déployé, l’application ouvre WhatsApp avec le message déjà écrit :
+   il suffit d’appuyer sur « Envoyer ».
+2. Après le paiement, ouvrez MEDLAB → **Paramètres** → **Codes d’abonnement**.
+   Choisissez la durée, puis **Créer un code**. Le code s’affiche (exemple
+   `MED-7K2P-9QXA`). Appuyez sur **Copier**.
+3. Envoyez ce code au client par WhatsApp ou par e-mail.
+4. Le client ouvre MEDLAB, appuie sur « Créer un nouveau laboratoire » et entre
+   le code dans le champ « Code d’inscription ».
+
+Pour cette méthode, exécutez seulement les blocs SQL « Abonnement » et
+« Création de codes » de [schema.sql](schema.sql). Aucune fonction Edge,
+aucun compte Brevo.
+
+## Méthode automatique par e-mail (facultative)
+
+Voir la suite de ce guide. Elle demande un compte Brevo et le déploiement de
+la fonction Edge `mail`. Tant que la fonction n’est pas déployée, l’application
+utilise la méthode simple ci-dessus.
 
 ## Ce dont vous avez besoin
 
