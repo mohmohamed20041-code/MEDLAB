@@ -149,6 +149,8 @@ img,svg{max-width:100%}
  body.req #t-req th:nth-child(2),body.req #t-req td:nth-child(2),body.req #t-req th:nth-child(3),body.req #t-req td:nth-child(3),body.req #t-req th:nth-child(4),body.req #t-req td:nth-child(4),body.req #t-req th:nth-child(5),body.req #t-req td:nth-child(5),body.req #t-req th:nth-child(8),body.req #t-req td:nth-child(8){display:none!important}
  body.req #t-req th,body.req #t-req td{font-size:12px}
  body.req #t-req input[data-reqnote]{width:100%!important;min-width:0!important}
+ body.req #t-req .rqfull{display:none!important}
+ body.req #t-req .rqshort{display:inline!important}
  .tag{background:transparent!important;color:#000!important;padding:0;font-weight:700}
  body.pl>*{display:none!important}
  body.pl #t-stock,body.pl #t-mach,body.pl #t-srep,body.pl #t-rep,body.pl #t-usr,body.pl #t-set{display:none!important}
@@ -162,6 +164,7 @@ img,svg{max-width:100%}
 .lbl .bc svg{width:100%;height:auto;display:block}
 .lbl .inf{color:#333}
 @media print{body.pl{background:#fff!important}}
+#t-req .rqshort{display:none}
 </style>
 </head>
 <body>
@@ -558,7 +561,7 @@ function renderReq(){
  const list=reqList();
  $("reqmeta").textContent=(LAB?LAB.name+" · ":"")+new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})+(me?" · Demande par "+me.name:"");
  $("reqart").innerHTML='<option value="">Choisir un article…</option>'+S.items.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<option value="${esc(i.id)}">${esc(i.name)}${i.lot?" · lot "+esc(i.lot):""}</option>`).join("");
- $("reqrows").innerHTML=list.map(r=>`<tr><td data-l="Article"><b>${esc(r.i.name)}</b></td><td data-l="Machine">${esc(r.i.machine)||"—"}</td><td data-l="Lot">${esc(r.i.lot)||"—"}</td><td data-l="Stock">${esc(r.i.qty)} ${esc(r.i.unit)}</td><td data-l="Unité">${esc(r.i.unit)}</td><td data-l="Quantité demandée"><input type="number" min="0" step="any" value="${r.q}" data-reqid="${esc(r.i.id)}" aria-label="Quantité demandée" style="width:6em"></td><td data-l="Remarque"><input type="text" value="${esc(r.n)}" data-reqnote="${esc(r.i.id)}" placeholder="Remarque" aria-label="Remarque" maxlength="200" style="width:100%;min-width:9em"></td><td data-l="" style="white-space:nowrap"><button class="sm" data-a="rm" data-id="${esc(r.i.id)}">Retirer</button></td></tr>`).join("");
+ $("reqrows").innerHTML=list.map(r=>`<tr><td data-l="Article"><b><span class="rqfull">${esc(r.i.name)}</span><span class="rqshort">${esc(r.i.name.split("·")[0].trim())}</span></b></td><td data-l="Machine">${esc(r.i.machine)||"—"}</td><td data-l="Lot">${esc(r.i.lot)||"—"}</td><td data-l="Stock">${esc(r.i.qty)} ${esc(r.i.unit)}</td><td data-l="Unité">${esc(r.i.unit)}</td><td data-l="Quantité demandée"><input type="number" min="0" step="any" value="${r.q}" data-reqid="${esc(r.i.id)}" aria-label="Quantité demandée" style="width:6em"></td><td data-l="Remarque"><input type="text" value="${esc(r.n)}" data-reqnote="${esc(r.i.id)}" placeholder="Remarque" aria-label="Remarque" maxlength="200" style="width:100%;min-width:9em"></td><td data-l="" style="white-space:nowrap"><button class="sm" data-a="rm" data-id="${esc(r.i.id)}">Retirer</button></td></tr>`).join("");
  $("reqempty").hidden=list.length>0;
 }
 function reqAdd(){
