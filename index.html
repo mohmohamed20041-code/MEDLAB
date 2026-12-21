@@ -149,8 +149,8 @@ img,svg{max-width:100%}
 
 <div id="auth" class="authw" hidden><div class="card">
 <h1 id="at"></h1><p class="sub" id="ap"></p>
-<div class="svc" id="svcbox"><span class="sticker" aria-hidden="true">📲</span> <b>Service WhatsApp :</b> <a href="https://wa.me/312540630996?text=Bonjour%2C%20je%20veux%20un%20code%20d%E2%80%99inscription%20pour%20MEDLAB." target="_blank" rel="noopener">+31 254 06 30 99 6</a>
-<div class="sub">Pas encore de code d’inscription ? Écrivez au service sur WhatsApp. Après le paiement, le service vous donne le code d’inscription.</div></div>
+<div class="svc" id="svcbox"><span class="sticker" aria-hidden="true">📲</span> <b>Service WhatsApp :</b> <a href="https://wa.me/213540630996?text=Bonjour%2C%20je%20veux%20un%20code%20d%E2%80%99inscription%20pour%20MEDLAB." target="_blank" rel="noopener">+213 540 63 09 96</a>
+<div class="sub">Pas encore de code d’inscription ? Écrivez « mois » ou « an » au service sur WhatsApp. Après le paiement, le service vous donne le code d’abonnement.</div></div>
 <form id="af" style="display:grid;gap:10px">
 <label id="lln">Nom du laboratoire<input id="alab" autocomplete="organization"></label>
 <label id="lmn">Votre nom<input id="aname" autocomplete="name"></label>
@@ -216,6 +216,11 @@ img,svg{max-width:100%}
 </section>
 
 <section id="t-set" hidden>
+<div class="box" style="max-width:520px;margin-bottom:12px"><div style="display:grid;gap:6px">
+<h2 style="margin:0">Abonnement</h2>
+<p class="sub" id="subline" style="margin:0">—</p>
+<p class="sub" style="margin:0">Les codes d’un mois ou d’un an viennent du service WhatsApp.</p>
+</div></div>
 <div class="box" id="setlab" style="max-width:520px"><div style="display:grid;gap:10px">
 <label>Nom du laboratoire<input id="sname"></label>
 <label>Devise<input id="cur"></label>
@@ -287,7 +292,28 @@ const CODES=["MEDLAB-2026"];
 let ACTIVE_CODE="";
 async function loadCode(){try{const r=await fetch(SB_URL+"/rest/v1/app_codes?select=code&id=eq.1",{headers:{apikey:SB_KEY}});if(!r.ok)return;const a=await r.json();if(a[0]&&a[0].code)ACTIVE_CODE=String(a[0].code).trim().toUpperCase()}catch(e){}}
 const codeOk=c=>!!c&&(ACTIVE_CODE?c===ACTIVE_CODE:CODES.includes(c));
-const SVC_PHONE="+312540630996";
+const SVC_PHONE="+213540630996";
+let SUB=null,lastCodeErr=false;
+async function loadSub(){try{const{data}=await sb.rpc("my_sub");SUB=data&&data.ends_at?data:null}catch(e){SUB=null}}
+async function applyCode(c){
+ lastCodeErr=true;
+ const fail=m=>{const e=new Error(m);throw e};
+ let r=null;
+ try{r=await sb.rpc("redeem_code",{_code:c})}catch(e){r={error:e}}
+ if(r&&r.error){
+  const m=String(r.error.message||r.error||"");
+  if(!/redeem_code|schema cache|Could not find|does not exist/i.test(m)){lastCodeErr=true;throw r.error}
+  await loadCode();
+  if(!codeOk(c))fail("Code d’inscription incorrect. Demandez-le au service WhatsApp "+SVC_PHONE+".");
+  try{localStorage.setItem("inscode",c)}catch(e){}
+  lastCodeErr=false;return;
+ }
+ const d=(r&&r.data)||{};
+ if(!d.ok){if(d.reason==="used")fail("Ce code est déjà utilisé par un autre laboratoire.");fail("Code d’inscription incorrect ou déjà utilisé. Demandez-le au service WhatsApp "+SVC_PHONE+".")}
+ if(d.ends_at)SUB={ends_at:d.ends_at,plan:d.plan};
+ try{localStorage.setItem("inscode",c)}catch(e){}
+ lastCodeErr=false;
+}
 const PERMS={prices:"Voir les prix",add:"Ajouter des articles",edit:"Modifier les articles",del:"Supprimer des articles",move:"Entrées / sorties de stock",reports:"Voir les rapports"};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -342,7 +368,7 @@ $("af").onsubmit=e=>{e.preventDefault();busy($("ab"),async()=>{$("ae").textConte
  const em=$("aem").value.trim(),pw=$("apw").value,lab=$("alab").value.trim(),nm=$("aname").value.trim();
  const code=$("acode").value.trim().toUpperCase();
  try{
-  if(authMode!=="lab"){await loadCode();if(!codeOk(code)){try{localStorage.removeItem("inscode")}catch(e){}throw new Error("Code d’inscription manquant ou incorrect. Demandez-le au service WhatsApp "+SVC_PHONE+".")}}
+  if(authMode!=="lab"&&code.length<4){try{localStorage.removeItem("inscode")}catch(e){}throw new Error("Code d’inscription manquant. Demandez-le au service WhatsApp "+SVC_PHONE+".")}
   if(authMode==="login"){
    if(!em||!pw)throw new Error("E-mail et mot de passe requis.");
    const{error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)throw error;
@@ -356,9 +382,10 @@ $("af").onsubmit=e=>{e.preventDefault();busy($("ab"),async()=>{$("ae").textConte
    if(!lab||!nm)throw new Error("Remplissez les deux champs.");
    const{error}=await sb.rpc("create_lab",{_lab_name:lab,_my_name:nm});if(error)throw error;
   }
-  try{if(codeOk(code))localStorage.setItem("inscode",code)}catch(e){}
+  if(authMode!=="lab")await applyCode(code);
   await loadAll();
- }catch(er){$("ae").textContent=friendly(er)}})};
+ }catch(er){if(lastCodeErr){try{await sb.auth.signOut()}catch(e){}}
+  $("ae").textContent=friendly(er)}})};
 $("out").onclick=async()=>{await sb.auth.signOut();me=null;LAB=null;showAuth("login")};
 
 /* ---- chargement des données ---- */
@@ -391,7 +418,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
 
 /* ---- application ---- */
 function enter(){$("boot").hidden=true;$("auth").hidden=true;$("app").hidden=false;
- $("labname").textContent=LAB.name;$("who").textContent=me.name+(me.role==="owner"?" (propriétaire)":"");
+ $("labname").textContent=LAB.name;$("who").textContent=me.name+(me.role==="owner"?" (propriétaire)":"");loadSub();
  const tabs=[["t-stock","\uD83D\uDCE6 Stock"],["t-mach","\uD83D\uDD2C Machines"]];if(can("reports"))tabs.push(["t-srep","\uD83D\uDCC4 Rapport"],["t-rep","\uD83D\uDCCA Rapports"]);if(me.role==="owner")tabs.push(["t-usr","\uD83D\uDC65 Comptes"]);tabs.push(["t-set","\u2699\uFE0F Paramètres"]);
  $("nav").innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join("");
  $("cat").innerHTML='<option value="">Toutes catégories</option>'+CATS.map(c=>`<option>${c}</option>`).join("");
@@ -756,7 +783,14 @@ $("uf").onsubmit=e=>{e.preventDefault();const f=e.target,n=f.n.value.trim(),em=f
  }catch(er){$("ue").textContent=friendly(er)}})};
 
 /* ---- paramètres et mot de passe ---- */
-function renderSet(){$("sname").value=LAB.name;$("cur").value=S.cur||"";$("se").textContent="";$("ise").textContent="";$("icod").value=ACTIVE_CODE||CODES[0];
+function subText(){
+ if(!SUB||!SUB.ends_at)return"Aucun abonnement actif. Envoyez un code à la connexion pour activer l’abonnement.";
+ const d=new Date(SUB.ends_at),end=Date.parse(SUB.ends_at),days=Math.ceil((end-Date.now())/86400000);
+ const plan=SUB.plan==="an"?"1 an":SUB.plan==="mois"?"1 mois":SUB.plan?"sur mesure":"—";
+ const fin=d.toLocaleDateString("fr-FR");
+ return days>0?"Abonnement "+plan+" actif jusqu’au "+fin+" ("+days+" jour"+(days>1?"s":"")+" restants).":"Abonnement expiré le "+fin+". Écrivez au service WhatsApp "+SVC_PHONE+"."}
+function renderSet(){$("sname").value=LAB.name;$("cur").value=S.cur||"";$("se").textContent="";$("ise").textContent="";$("subline").textContent=subText();$("icod").value=ACTIVE_CODE||CODES[0];
+ loadSub().then(()=>{if(tab==="t-set")$("subline").textContent=subText()});
  loadCode().then(()=>{if(tab==="t-set")$("icod").value=ACTIVE_CODE||CODES[0]})}
 $("icopy").onclick=async()=>{try{await navigator.clipboard.writeText($("icod").value);toast("Code copié")}catch(e){$("icod").select();try{document.execCommand("copy");toast("Code copié")}catch(e2){}}};
 $("isave").onclick=()=>busy($("isave"),async()=>{try{

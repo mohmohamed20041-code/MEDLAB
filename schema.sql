@@ -364,3 +364,61 @@ begin
 end $$;
 revoke all on function public.set_code(text) from public, anon;
 grant execute on function public.set_code(text) to authenticated;
+
+-- =====================================================================
+-- Abonnement : codes d'un mois, d'un an ou sur mesure (ajout).
+-- Le bot WhatsApp ecrit dans public.codes. L'application envoie le code
+-- a la connexion : redeem_code() enregistre la date de fin.
+-- A coller seul dans SQL Editor si la base existe deja.
+-- =====================================================================
+
+create table if not exists public.codes (
+  code       text primary key,
+  plan       text not null default 'mois' check (plan in ('mois', 'an', 'perso')),
+  days       int  not null check (days between 1 and 3650),
+  note       text,
+  created_at timestamptz not null default now(),
+  used_by    uuid references public.labs(id) on delete set null,
+  used_at    timestamptz,
+  ends_at    timestamptz
+);
+alter table public.codes enable row level security;
+-- Aucune politique : personne ne lit ni n'ecrit sans passer par le bot.
+
+create or replace function public.redeem_code(_code text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare _uid uuid := auth.uid(); _lab uuid; _r public.codes; _ends timestamptz;
+begin
+  if _uid is null then raise exception 'Connexion requise'; end if;
+  select lab_id into _lab from public.members where user_id = _uid limit 1;
+  if _lab is null then raise exception 'Aucun laboratoire'; end if;
+  select * into _r from public.codes where code = upper(btrim(_code));
+  if not found then return jsonb_build_object('ok', false, 'reason', 'unknown'); end if;
+  if _r.used_by is not null and _r.used_by <> _lab then
+    return jsonb_build_object('ok', false, 'reason', 'used');
+  end if;
+  if _r.used_by is null then
+    select max(ends_at) into _ends from public.codes where used_by = _lab;
+    _ends := greatest(now(), coalesce(_ends, now())) + (_r.days || ' days')::interval;
+    update public.codes set used_by = _lab, used_at = now(), ends_at = _ends where code = _r.code;
+    _r.ends_at := _ends;
+  end if;
+  return jsonb_build_object('ok', true, 'plan', _r.plan, 'ends_at', _r.ends_at);
+end $$;
+
+create or replace function public.my_sub() returns jsonb
+language plpgsql security definer set search_path = public stable as $$
+declare _lab uuid; _r record;
+begin
+  select lab_id into _lab from public.members where user_id = auth.uid() limit 1;
+  if _lab is null then return '{}'::jsonb; end if;
+  select plan, ends_at into _r from public.codes
+    where used_by = _lab and ends_at is not null order by ends_at desc limit 1;
+  if not found then return '{}'::jsonb; end if;
+  return jsonb_build_object('plan', _r.plan, 'ends_at', _r.ends_at);
+end $$;
+
+revoke all on function public.redeem_code(text) from public, anon;
+revoke all on function public.my_sub() from public, anon;
+grant execute on function public.redeem_code(text) to authenticated;
+grant execute on function public.my_sub() to authenticated;
