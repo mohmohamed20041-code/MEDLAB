@@ -79,6 +79,46 @@ label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;
  .rt td::before{content:attr(data-l);color:var(--mut);font-size:12px;flex:none}
  .rt td[data-l=""]::before{content:none}
 }
+
+/* ---- habillage labo : couleurs, animations, autocollants ---- */
+:root{--shadow:0 1px 2px rgba(16,40,36,.06),0 6px 18px rgba(16,40,36,.07);--grad:linear-gradient(135deg,#0b7a6b,#14aa92);--glow:rgba(11,122,107,.18);--shine:radial-gradient(600px 220px at 100% 0,rgba(11,122,107,.10),transparent)}
+@media (prefers-color-scheme:dark){html:not([data-theme]){--shadow:0 1px 2px rgba(0,0,0,.45),0 8px 24px rgba(0,0,0,.35);--grad:linear-gradient(135deg,#0f5d54,#1f9c8a);--glow:rgba(63,196,176,.22);--shine:radial-gradient(600px 220px at 100% 0,rgba(63,196,176,.12),transparent)}}
+html[data-theme="dark"]{--shadow:0 1px 2px rgba(0,0,0,.45),0 8px 24px rgba(0,0,0,.35);--grad:linear-gradient(135deg,#0f5d54,#1f9c8a);--glow:rgba(63,196,176,.22);--shine:radial-gradient(600px 220px at 100% 0,rgba(63,196,176,.12),transparent)}
+body{background-image:var(--shine);background-repeat:no-repeat;background-attachment:fixed}
+header h1{letter-spacing:-.2px}
+.wrap,.box,.stat,.card{box-shadow:var(--shadow)}
+.wrap,.box,.card{border-radius:12px}
+.stat{border-radius:12px}
+button{transition:transform .12s ease,box-shadow .18s ease,border-color .18s ease,background .18s ease}
+button:not(:disabled):hover{border-color:var(--acc);box-shadow:var(--shadow)}
+button:not(:disabled):active{transform:scale(.97)}
+button.p{background:var(--grad);box-shadow:0 4px 12px var(--glow)}
+button.p:not(:disabled):hover{box-shadow:0 6px 18px var(--glow)}
+input,select{transition:border-color .18s ease,box-shadow .18s ease}
+input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--glow);outline:none}
+.stat{transition:transform .18s ease,box-shadow .18s ease}
+.stat:not(.on):hover{transform:translateY(-2px)}
+#toast:not([hidden]){animation:toastIn .22s ease both}
+dialog[open]{animation:popIn .2s ease both}
+.sticker{display:inline-block;font-size:22px;line-height:1;animation:floaty 5s ease-in-out infinite;filter:drop-shadow(0 2px 2px rgba(0,0,0,.12))}
+.sticker.slow{animation-duration:7s}
+@keyframes floaty{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-5px) rotate(5deg)}}
+@keyframes popIn{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes bubble{0%{transform:scale(.8);opacity:.55}100%{transform:scale(1.6);opacity:0}}
+.stats .stat b{animation:fadeUp .3s ease both}
+.alert{animation:fadeUp .25s ease both}
+#rows tr,#lrows tr,#urows tr{animation:fadeUp .22s ease both}
+nav button{transition:transform .12s ease,background .18s ease,color .18s ease}
+.empty:before{content:"\1F9EB";display:block;font-size:34px;margin-bottom:4px;animation:floaty 6s ease-in-out infinite}
+.authw .card h1:before{content:"\1F9EA  ";font-size:20px}
+.stats .stat:nth-child(1) span:before{content:"\1F4E6 "}
+.stats .stat:nth-child(2) span:before{content:"\26A0\FE0F "}
+.stats .stat:nth-child(3) span:before{content:"\23F3 "}
+.stats .stat:nth-child(4) span:before{content:"\1F5D1\FE0F "}
+img,svg{max-width:100%}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -97,7 +137,7 @@ label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;
 </div></div>
 
 <main id="app" hidden>
-<header><h1 id="labname">Stock du laboratoire</h1><span class="sub" id="who"></span><span class="sub" id="sync"></span><button class="thb"></button><button id="pwb">Mot de passe</button><button id="out">Déconnexion</button></header>
+<header><span class="sticker" aria-hidden="true">🧪🔬</span><h1 id="labname">Stock du laboratoire</h1><span class="sub" id="who"></span><span class="sub" id="sync"></span><button class="thb"></button><button id="pwb">Mot de passe</button><button id="out">Déconnexion</button></header>
 <nav id="nav"></nav>
 
 <section id="t-stock">
@@ -105,7 +145,7 @@ label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;
 <div class="stats" id="stats"></div>
 <div class="bar"><input id="q" type="search" placeholder="Rechercher (nom, lot, code, emplacement)" aria-label="Rechercher"><select id="cat" aria-label="Catégorie"></select><select id="mach" aria-label="Machine"></select>
 <button class="p" id="scan">Scanner un code-barres</button><button id="photoscan">Scanner une photo</button><button class="p" id="add">Ajouter un article</button><button id="csv">Exporter CSV</button><button id="csvimp">Importer CSV</button><input id="csvfile" type="file" accept=".csv,text/csv" hidden></div>
-<div class="wrap"><table class="rt"><thead id="th"></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>Aucun article.</div></div>
+<div class="wrap"><table class="rt"><thead id="th"></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>Aucun article. Importez un CSV pour commencer.</div></div>
 </section>
 
 <section id="t-mach" hidden>
@@ -299,7 +339,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
 /* ---- application ---- */
 function enter(){$("boot").hidden=true;$("auth").hidden=true;$("app").hidden=false;
  $("labname").textContent=LAB.name;$("who").textContent=me.name+(me.role==="owner"?" (propriétaire)":"");
- const tabs=[["t-stock","Stock"],["t-mach","Machines"]];if(can("reports"))tabs.push(["t-rep","Rapports"]);if(me.role==="owner")tabs.push(["t-usr","Comptes"],["t-set","Paramètres"]);
+ const tabs=[["t-stock","\uD83D\uDCE6 Stock"],["t-mach","\uD83D\uDD2C Machines"]];if(can("reports"))tabs.push(["t-rep","\uD83D\uDCCA Rapports"]);if(me.role==="owner")tabs.push(["t-usr","\uD83D\uDC65 Comptes"],["t-set","\u2699\uFE0F Paramètres"]);
  $("nav").innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join("");
  $("cat").innerHTML='<option value="">Toutes catégories</option>'+CATS.map(c=>`<option>${c}</option>`).join("");
  $("add").hidden=!can("add");$("csvimp").hidden=!can("add");$("pl").hidden=!can("prices");
