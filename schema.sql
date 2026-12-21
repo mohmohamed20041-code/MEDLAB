@@ -332,3 +332,35 @@ grant execute on function public.update_member(uuid, text, jsonb) to authenticat
 grant execute on function public.remove_member(uuid)     to authenticated;
 grant execute on function public.create_item(text, text, text, text, numeric, text, numeric, numeric, date, text, text) to authenticated;
 grant execute on function public.record_move(uuid, text, numeric, numeric) to authenticated;
+
+-- =====================================================================
+-- Code d'inscription (ajout) : lisible sans connexion pour l'ecran de
+-- connexion, modifiable dans l'onglet Parametres par le proprietaire.
+-- A coller seul dans SQL Editor si la base existe deja.
+-- =====================================================================
+
+create table if not exists public.app_codes (
+  id    int primary key default 1 check (id = 1),
+  code  text not null check (char_length(trim(code)) between 4 and 40)
+);
+alter table public.app_codes enable row level security;
+drop policy if exists app_codes_select on public.app_codes;
+create policy app_codes_select on public.app_codes for select to anon, authenticated using (true);
+grant select on public.app_codes to anon, authenticated;
+
+insert into public.app_codes (id, code) values (1, 'MEDLAB-2026') on conflict (id) do nothing;
+
+create or replace function public.set_code(_code text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.members where user_id = auth.uid()) then
+    raise exception 'Connexion requise';
+  end if;
+  if char_length(trim(coalesce(_code, ''))) < 4 then
+    raise exception 'Code trop court (4 caracteres minimum)';
+  end if;
+  insert into public.app_codes (id, code) values (1, upper(trim(_code)))
+  on conflict (id) do update set code = excluded.code;
+end $$;
+revoke all on function public.set_code(text) from public, anon;
+grant execute on function public.set_code(text) to authenticated;
