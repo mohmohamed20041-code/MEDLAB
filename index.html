@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Stock du laboratoire</title>
+<script>try{const t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root{--bg:#f3f6f5;--card:#fff;--ink:#14302b;--mut:#5d7570;--line:#d3dfdc;--acc:#0b7a6b;--acc-ink:#fff;--ok:#1d7a46;--warn:#a86400;--bad:#b3261e;--okbg:#e3f3ea;--warnbg:#fff0d6;--badbg:#fbe3e1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1b19;--card:#172724;--ink:#e3efec;--mut:#92aaa5;--line:#2a403c;--acc:#3fc4b0;--acc-ink:#06211d;--ok:#6fd49a;--warn:#f0b45a;--bad:#ff8f86;--okbg:#17372a;--warnbg:#3a2d12;--badbg:#401a18;color-scheme:dark}}
+@media (prefers-color-scheme:dark){html:not([data-theme]){--bg:#0f1b19;--card:#172724;--ink:#e3efec;--mut:#92aaa5;--line:#2a403c;--acc:#3fc4b0;--acc-ink:#06211d;--ok:#6fd49a;--warn:#f0b45a;--bad:#ff8f86;--okbg:#17372a;--warnbg:#3a2d12;--badbg:#401a18;color-scheme:dark}}
+html[data-theme="dark"]{--bg:#0f1b19;--card:#172724;--ink:#e3efec;--mut:#92aaa5;--line:#2a403c;--acc:#3fc4b0;--acc-ink:#06211d;--ok:#6fd49a;--warn:#f0b45a;--bad:#ff8f86;--okbg:#17372a;--warnbg:#3a2d12;--badbg:#401a18;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -91,11 +93,11 @@ label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;
 <label id="lpw">Mot de passe<input id="apw" type="password" minlength="6" autocomplete="current-password"></label>
 <label id="acl">Confirmer le mot de passe<input id="ac2" type="password" autocomplete="new-password"></label>
 <button class="p" id="ab" type="submit"></button><div class="err" id="ae"></div></form>
-<p class="sub"><button type="button" class="lnk" id="swap"></button></p>
+<p class="sub"><button type="button" class="lnk" id="swap"></button> · <button type="button" class="lnk thb"></button></p>
 </div></div>
 
 <main id="app" hidden>
-<header><h1 id="labname">Stock du laboratoire</h1><span class="sub" id="who"></span><span class="sub" id="sync"></span><button id="pwb">Mot de passe</button><button id="out">Déconnexion</button></header>
+<header><h1 id="labname">Stock du laboratoire</h1><span class="sub" id="who"></span><span class="sub" id="sync"></span><button class="thb"></button><button id="pwb">Mot de passe</button><button id="out">Déconnexion</button></header>
 <nav id="nav"></nav>
 
 <section id="t-stock">
@@ -209,6 +211,19 @@ const can=p=>!!me&&(me.role==="owner"||!!(me.perms&&me.perms[p]));
 const fmt=n=>(+n||0).toLocaleString("fr-FR",{maximumFractionDigits:2})+" "+(S.cur||"");
 const f1=n=>n===null||n===undefined?"—":(Math.round(n*10)/10).toLocaleString("fr-FR");
 const anyDialog=()=>!!document.querySelector("dialog[open]");
+
+/* ---- thème : auto (système), clair ou sombre ---- */
+const THEMES=["auto","light","dark"],THEME_NAMES={auto:"Thème : auto",light:"Thème : clair",dark:"Thème : sombre"};
+function themeNow(){try{const t=localStorage.getItem("theme");return THEMES.includes(t)?t:"auto"}catch(e){return"auto"}}
+function applyTheme(t){
+ const root=document.documentElement;
+ if(t==="auto")delete root.dataset.theme;else root.dataset.theme=t;
+ try{if(t==="auto")localStorage.removeItem("theme");else localStorage.setItem("theme",t)}catch(e){}
+ document.querySelectorAll(".thb").forEach(b=>{b.textContent=THEME_NAMES[t];b.title="Changer le thème (auto, clair, sombre)"});
+ if(typeof render==="function"&&me&&!anyDialog())render()
+}
+document.querySelectorAll(".thb").forEach(b=>b.onclick=()=>{const t=themeNow();applyTheme(THEMES[(THEMES.indexOf(t)+1)%THEMES.length])});
+applyTheme(themeNow());
 
 function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3200)}
 function friendly(e){const m=String((e&&e.message)||e||"");
