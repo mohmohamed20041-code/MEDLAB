@@ -56,6 +56,9 @@ label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;
 .act{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
 .authw{max-width:400px;margin:8vh auto;padding:0 12px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
 .err{color:var(--bad);font-size:13px;min-height:18px}
+.svc{background:var(--okbg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0 12px;font-size:13px;color:var(--ink)}
+.svc a{color:var(--acc);font-weight:700;text-decoration:none;white-space:nowrap}
+.svc .sub{margin-top:4px}
 .nop .pv{display:none!important}
 .mg{margin-bottom:14px}.mg h2{margin:0 0 8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
 .mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}
@@ -146,11 +149,14 @@ img,svg{max-width:100%}
 
 <div id="auth" class="authw" hidden><div class="card">
 <h1 id="at"></h1><p class="sub" id="ap"></p>
+<div class="svc" id="svcbox"><span class="sticker" aria-hidden="true">📲</span> <b>Service WhatsApp :</b> <a href="https://wa.me/312540630996?text=Bonjour%2C%20je%20veux%20un%20code%20d%E2%80%99inscription%20pour%20MEDLAB." target="_blank" rel="noopener">+31 254 06 30 99 6</a>
+<div class="sub">Pas encore de code d’inscription ? Écrivez au service sur WhatsApp. Après le paiement, le service vous donne le code d’inscription.</div></div>
 <form id="af" style="display:grid;gap:10px">
 <label id="lln">Nom du laboratoire<input id="alab" autocomplete="organization"></label>
 <label id="lmn">Votre nom<input id="aname" autocomplete="name"></label>
 <label id="lem">E-mail<input id="aem" type="email" autocomplete="username"></label>
 <label id="lpw">Mot de passe<input id="apw" type="password" minlength="6" autocomplete="current-password"></label>
+<label id="lcod" class="f">Code d’inscription<input id="acode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code donné par le service"></label>
 <label id="acl">Confirmer le mot de passe<input id="ac2" type="password" autocomplete="new-password"></label>
 <button class="p" id="ab" type="submit"></button><div class="err" id="ae"></div></form>
 <p class="sub"><button type="button" class="lnk" id="swap"></button> · <button type="button" class="lnk thb"></button></p>
@@ -270,6 +276,8 @@ img,svg{max-width:100%}
 const SB_URL="https://aahfpustlmdciwgtktak.supabase.co";
 const SB_KEY="sb_publishable_kcu70zW9cIffocKapnG5Nw_HQK1VL1p";
 const CATS=["Réactif","Consommable","Verrerie","Tube / prélèvement","Équipement","Autre"];
+const CODES=["MEDLAB-2026"];
+const SVC_PHONE="+312540630996";
 const PERMS={prices:"Voir les prix",add:"Ajouter des articles",edit:"Modifier les articles",del:"Supprimer des articles",move:"Entrées / sorties de stock",reports:"Voir les rapports"};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -317,11 +325,14 @@ function showAuth(m){authMode=m;$("boot").hidden=true;$("app").hidden=true;$("au
  $("lln").hidden=!(lab||sign);$("lmn").hidden=!(lab||sign);$("lem").hidden=lab;$("lpw").hidden=lab;$("acl").hidden=!sign;
  $("ab").textContent=lab?"Créer le laboratoire":sign?"Créer le compte":"Se connecter";
  $("swap").textContent=lab?"Se déconnecter":sign?"J’ai déjà un compte":"Créer un nouveau laboratoire";
- $("af").reset()}
+ $("svcbox").hidden=lab;$("lcod").hidden=lab;
+ $("af").reset();try{$("acode").value=localStorage.getItem("inscode")||""}catch(e){}}
 $("swap").onclick=async()=>{if(authMode==="lab"){await sb.auth.signOut();showAuth("login")}else showAuth(authMode==="login"?"signup":"login")};
 $("af").onsubmit=e=>{e.preventDefault();busy($("ab"),async()=>{$("ae").textContent="";
  const em=$("aem").value.trim(),pw=$("apw").value,lab=$("alab").value.trim(),nm=$("aname").value.trim();
+ const code=$("acode").value.trim().toUpperCase();
  try{
+  if(authMode!=="lab"&&!CODES.includes(code))throw new Error("Code d’inscription manquant ou incorrect. Demandez-le au service WhatsApp "+SVC_PHONE+".");
   if(authMode==="login"){
    if(!em||!pw)throw new Error("E-mail et mot de passe requis.");
    const{error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)throw error;
@@ -335,6 +346,7 @@ $("af").onsubmit=e=>{e.preventDefault();busy($("ab"),async()=>{$("ae").textConte
    if(!lab||!nm)throw new Error("Remplissez les deux champs.");
    const{error}=await sb.rpc("create_lab",{_lab_name:lab,_my_name:nm});if(error)throw error;
   }
+  try{if(CODES.includes(code))localStorage.setItem("inscode",code)}catch(e){}
   await loadAll();
  }catch(er){$("ae").textContent=friendly(er)}})};
 $("out").onclick=async()=>{await sb.auth.signOut();me=null;LAB=null;showAuth("login")};
