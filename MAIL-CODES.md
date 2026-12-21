@@ -53,7 +53,11 @@ Le fichier est [supabase/functions/mail/index.ts](supabase/functions/mail/index.
 
 ## À savoir
 
-- Un code est lié à un seul laboratoire et sert une seule fois.
+- Le code **MEDLAB-2026** est le code maître illimité : il est accepté par tous
+  les laboratoires, autant de fois que vous voulez, et il donne un abonnement
+  sans date de fin.
+- Les codes payants se prolongent entre eux, mais ils ne changent pas le code maître.
+- Un code payant est lié à un seul laboratoire et sert une seule fois.
 - Un nouveau code prolonge l’abonnement en cours : les jours s’ajoutent à partir
   de la date de fin actuelle.
 - La date de fin s’affiche dans **Paramètres → Abonnement**.
