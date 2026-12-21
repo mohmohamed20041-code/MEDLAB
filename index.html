@@ -510,7 +510,7 @@ function printLabels(list){
  if(typeof JsBarcode!=="function"){toast("La bibliothèque des codes-barres ne charge pas. Vérifiez internet, puis réessayez.");return}
  const withCode=(list||[]).filter(i=>i&&i.code);
  if(!withCode.length){toast("Aucun article avec un code-barres.");return}
- $("labels").innerHTML=withCode.map(i=>`<div class="lbl"><div class="ln">${esc(LAB?LAB.name:"")}</div><div class="ln">${esc(i.name)}</div><div class="bc" data-c="${esc(i.code)}"></div><div class="inf">Lot ${esc(i.lot)||"—"}${i.exp?" · Péremption "+esc(i.exp):""}</div></div>`).join("");
+ $("labels").innerHTML=withCode.map(i=>`<div class="lbl"><div class="ln">${esc(LAB?LAB.name:"")}</div><div class="ln">${esc(i.name)}</div><svg class="bc" data-c="${esc(i.code)}"></svg><div class="inf">Lot ${esc(i.lot)||"—"}${i.exp?" · Péremption "+esc(i.exp):""}</div></div>`).join("");
  $("labels").querySelectorAll(".bc").forEach(el=>{try{JsBarcode(el,el.dataset.c,{format:"CODE128",width:1.5,height:44,fontSize:11,displayValue:true,margin:0})}catch(e){el.textContent=el.dataset.c}});
  document.body.classList.add("pl");$("labels").hidden=false;
  const done=()=>{document.body.classList.remove("pl");$("labels").hidden=true};
