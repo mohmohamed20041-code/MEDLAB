@@ -216,11 +216,18 @@ img,svg{max-width:100%}
 </section>
 
 <section id="t-set" hidden>
-<div class="box" style="max-width:520px"><div style="display:grid;gap:10px">
+<div class="box" id="setlab" style="max-width:520px"><div style="display:grid;gap:10px">
 <label>Nom du laboratoire<input id="sname"></label>
 <label>Devise<input id="cur"></label>
 <div class="act" style="justify-content:flex-start"><button class="p" id="ssave">Enregistrer</button></div>
 <div class="err" id="se"></div></div></div>
+<div class="box" style="max-width:520px;margin-top:12px"><div style="display:grid;gap:10px">
+<h2 style="margin:0">Code d’inscription</h2>
+<p class="sub" style="margin:0">Les clients doivent entrer ce code pour créer un compte ou se connecter. Donnez-le après le paiement. Le code actuel s’affiche ici.</p>
+<label>Code en cours<span style="display:flex;gap:6px"><input id="icod" readonly><button type="button" id="icopy">Copier</button></span></label>
+<label>Nouveau code<input id="icnew" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="4 caractères minimum"></label>
+<div class="act" style="justify-content:flex-start"><button class="p" id="isave">Changer le code</button></div>
+<div class="err" id="ise"></div></div></div>
 </section>
 </main>
 
@@ -277,6 +284,9 @@ const SB_URL="https://aahfpustlmdciwgtktak.supabase.co";
 const SB_KEY="sb_publishable_kcu70zW9cIffocKapnG5Nw_HQK1VL1p";
 const CATS=["Réactif","Consommable","Verrerie","Tube / prélèvement","Équipement","Autre"];
 const CODES=["MEDLAB-2026"];
+let ACTIVE_CODE="";
+async function loadCode(){try{const r=await fetch(SB_URL+"/rest/v1/app_codes?select=code&id=eq.1",{headers:{apikey:SB_KEY}});if(!r.ok)return;const a=await r.json();if(a[0]&&a[0].code)ACTIVE_CODE=String(a[0].code).trim().toUpperCase()}catch(e){}}
+const codeOk=c=>!!c&&(ACTIVE_CODE?c===ACTIVE_CODE:CODES.includes(c));
 const SVC_PHONE="+312540630996";
 const PERMS={prices:"Voir les prix",add:"Ajouter des articles",edit:"Modifier les articles",del:"Supprimer des articles",move:"Entrées / sorties de stock",reports:"Voir les rapports"};
 const $=id=>document.getElementById(id);
@@ -332,7 +342,7 @@ $("af").onsubmit=e=>{e.preventDefault();busy($("ab"),async()=>{$("ae").textConte
  const em=$("aem").value.trim(),pw=$("apw").value,lab=$("alab").value.trim(),nm=$("aname").value.trim();
  const code=$("acode").value.trim().toUpperCase();
  try{
-  if(authMode!=="lab"&&!CODES.includes(code))throw new Error("Code d’inscription manquant ou incorrect. Demandez-le au service WhatsApp "+SVC_PHONE+".");
+  if(authMode!=="lab"){await loadCode();if(!codeOk(code)){try{localStorage.removeItem("inscode")}catch(e){}throw new Error("Code d’inscription manquant ou incorrect. Demandez-le au service WhatsApp "+SVC_PHONE+".")}}
   if(authMode==="login"){
    if(!em||!pw)throw new Error("E-mail et mot de passe requis.");
    const{error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)throw error;
@@ -346,7 +356,7 @@ $("af").onsubmit=e=>{e.preventDefault();busy($("ab"),async()=>{$("ae").textConte
    if(!lab||!nm)throw new Error("Remplissez les deux champs.");
    const{error}=await sb.rpc("create_lab",{_lab_name:lab,_my_name:nm});if(error)throw error;
   }
-  try{if(CODES.includes(code))localStorage.setItem("inscode",code)}catch(e){}
+  try{if(codeOk(code))localStorage.setItem("inscode",code)}catch(e){}
   await loadAll();
  }catch(er){$("ae").textContent=friendly(er)}})};
 $("out").onclick=async()=>{await sb.auth.signOut();me=null;LAB=null;showAuth("login")};
@@ -382,10 +392,10 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
 /* ---- application ---- */
 function enter(){$("boot").hidden=true;$("auth").hidden=true;$("app").hidden=false;
  $("labname").textContent=LAB.name;$("who").textContent=me.name+(me.role==="owner"?" (propriétaire)":"");
- const tabs=[["t-stock","\uD83D\uDCE6 Stock"],["t-mach","\uD83D\uDD2C Machines"]];if(can("reports"))tabs.push(["t-srep","\uD83D\uDCC4 Rapport"],["t-rep","\uD83D\uDCCA Rapports"]);if(me.role==="owner")tabs.push(["t-usr","\uD83D\uDC65 Comptes"],["t-set","\u2699\uFE0F Paramètres"]);
+ const tabs=[["t-stock","\uD83D\uDCE6 Stock"],["t-mach","\uD83D\uDD2C Machines"]];if(can("reports"))tabs.push(["t-srep","\uD83D\uDCC4 Rapport"],["t-rep","\uD83D\uDCCA Rapports"]);if(me.role==="owner")tabs.push(["t-usr","\uD83D\uDC65 Comptes"]);tabs.push(["t-set","\u2699\uFE0F Paramètres"]);
  $("nav").innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join("");
  $("cat").innerHTML='<option value="">Toutes catégories</option>'+CATS.map(c=>`<option>${c}</option>`).join("");
- $("add").hidden=!can("add");$("csvimp").hidden=!can("add");$("pl").hidden=!can("prices");
+ $("add").hidden=!can("add");$("csvimp").hidden=!can("add");$("pl").hidden=!can("prices");$("setlab").hidden=me.role!=="owner";
  if(!tabs.some(t=>t[0]===tab))tab="t-stock";go(tab)}
 function go(t){tab=t;["t-stock","t-mach","t-srep","t-rep","t-usr","t-set"].forEach(s=>$(s).hidden=s!==t);
  [...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.t===t));render()}
@@ -746,7 +756,15 @@ $("uf").onsubmit=e=>{e.preventDefault();const f=e.target,n=f.n.value.trim(),em=f
  }catch(er){$("ue").textContent=friendly(er)}})};
 
 /* ---- paramètres et mot de passe ---- */
-function renderSet(){$("sname").value=LAB.name;$("cur").value=S.cur||"";$("se").textContent=""}
+function renderSet(){$("sname").value=LAB.name;$("cur").value=S.cur||"";$("se").textContent="";$("ise").textContent="";$("icod").value=ACTIVE_CODE||CODES[0];
+ loadCode().then(()=>{if(tab==="t-set")$("icod").value=ACTIVE_CODE||CODES[0]})}
+$("icopy").onclick=async()=>{try{await navigator.clipboard.writeText($("icod").value);toast("Code copié")}catch(e){$("icod").select();try{document.execCommand("copy");toast("Code copié")}catch(e2){}}};
+$("isave").onclick=()=>busy($("isave"),async()=>{try{
+ const c=$("icnew").value.trim().toUpperCase();if(c.length<4)throw new Error("Le code doit avoir au moins 4 caractères.");
+ const{error}=await sb.rpc("set_code",{_code:c});if(error)throw error;
+ ACTIVE_CODE=c;try{localStorage.setItem("inscode",c)}catch(e){}
+ $("icnew").value="";$("icod").value=c;$("ise").textContent="";toast("Code d’inscription changé")
+}catch(er){const m=String((er&&er.message)||er||"");$("ise").textContent=/set_code|app_codes|schema cache|does not exist|function/i.test(m)?"Le changement n’est pas encore activé dans la base. Ouvrez Supabase, SQL Editor, et exécutez le script « code d’inscription » (table app_codes).":friendly(er)}});
 $("ssave").onclick=()=>busy($("ssave"),async()=>{try{
  const name=$("sname").value.trim(),cur=$("cur").value.trim();if(!name)throw new Error("Nom requis.");
  const{data,error}=await sb.from("labs").update({name,cur:cur||"DA"}).eq("id",LAB.id).select("id");if(error)throw error;if(!data.length)throw new Error("Permission refusée.");
