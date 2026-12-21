@@ -131,8 +131,11 @@ img,svg{max-width:100%}
 @media print{
  @page{margin:12mm}
  body{background:#fff!important;color:#000!important}
- header,nav,#t-stock,#t-mach,#t-rep,#t-usr,#t-set,#toast,#boot,#auth,.repctl{display:none!important}
+ header,nav,#t-stock,#t-mach,#t-req,#t-rep,#t-usr,#t-set,#toast,#boot,#auth,.repctl{display:none!important}
  #t-srep{display:block!important}
+ body.req #t-srep{display:none!important}
+ body.req #t-req{display:block!important}
+ #t-req input{border:0!important;background:none!important;padding:0!important;box-shadow:none!important;width:auto!important}
  #t-srep h2{color:#000;border-bottom:1px solid #999;padding-bottom:3px}
  .wrap,.box{box-shadow:none!important;border:1px solid #999!important;border-radius:0!important;background:#fff!important;color:#000!important}
  .cards{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))!important}
@@ -207,6 +210,13 @@ img,svg{max-width:100%}
 <h2>Détail des articles</h2>
 <div class="wrap"><table class="rt" style="min-width:640px"><thead><tr><th>Article</th><th>Catégorie</th><th>Lot</th><th>Code</th><th>Quantité</th><th>Péremption</th><th>État</th><th class="pv">Valeur</th></tr></thead><tbody id="reprows"></tbody></table><div class="empty" id="repempty" hidden>Aucun article.</div></div>
 <p class="sub" id="repfoot"></p>
+</section>
+
+<section id="t-req" hidden>
+<div class="rephead"><h2>Demande de stock</h2><div class="sub" id="reqmeta"></div></div>
+<p class="sub">Choisissez les articles et les quantités dont vous avez besoin, puis appuyez sur « Imprimer / PDF ». Le fichier PDF contient toute la demande.</p>
+<div class="bar repctl"><select id="reqart" aria-label="Article"></select><input id="reqqty" type="number" min="0" step="any" value="1" aria-label="Quantité" style="width:7em"><button class="p" id="reqadd">Ajouter</button><button class="p" id="reqprint">Imprimer / PDF</button><button id="reqclear">Vider</button></div>
+<div class="wrap"><table class="rt" style="min-width:600px"><thead><tr><th>Article</th><th>Machine</th><th>Lot</th><th>Stock</th><th>Unité</th><th>Quantité demandée</th><th></th></tr></thead><tbody id="reqrows"></tbody></table><div class="empty" id="reqempty" hidden>Aucun article dans la demande.</div></div>
 </section>
 
 <section id="t-rep" hidden>
@@ -492,15 +502,15 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
 /* ---- application ---- */
 function enter(){$("boot").hidden=true;$("auth").hidden=true;$("app").hidden=false;
  $("labname").textContent=LAB.name;$("who").textContent=me.name+(me.role==="owner"?" (propriétaire)":"");loadSub();
- const tabs=[["t-stock","\uD83D\uDCE6 Stock"],["t-mach","\uD83D\uDD2C Machines"]];if(can("reports"))tabs.push(["t-srep","\uD83D\uDCC4 Rapport"],["t-rep","\uD83D\uDCCA Rapports"]);if(me.role==="owner")tabs.push(["t-usr","\uD83D\uDC65 Comptes"]);tabs.push(["t-set","\u2699\uFE0F Paramètres"]);
+ const tabs=[["t-stock","\uD83D\uDCE6 Stock"],["t-mach","\uD83D\uDD2C Machines"],["t-req","\uD83D\uDED2 Demande"]];if(can("reports"))tabs.push(["t-srep","\uD83D\uDCC4 Rapport"],["t-rep","\uD83D\uDCCA Rapports"]);if(me.role==="owner")tabs.push(["t-usr","\uD83D\uDC65 Comptes"]);tabs.push(["t-set","\u2699\uFE0F Paramètres"]);
  $("nav").innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join("");
  $("cat").innerHTML='<option value="">Toutes catégories</option>'+CATS.map(c=>`<option>${c}</option>`).join("");
  $("add").hidden=!can("add");$("csvimp").hidden=!can("add");$("pl").hidden=!can("prices");$("setlab").hidden=me.role!=="owner";$("setcodes").hidden=!can("prices");
  if(!tabs.some(t=>t[0]===tab))tab="t-stock";go(tab)}
-function go(t){tab=t;["t-stock","t-mach","t-srep","t-rep","t-usr","t-set"].forEach(s=>$(s).hidden=s!==t);
+function go(t){tab=t;["t-stock","t-mach","t-req","t-srep","t-rep","t-usr","t-set"].forEach(s=>$(s).hidden=s!==t);
  [...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.t===t));render()}
 $("nav").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.t)};
-function render(){if(!me)return;({"t-stock":renderStock,"t-mach":renderMach,"t-srep":renderSrep,"t-rep":renderRep,"t-usr":renderUsers,"t-set":renderSet})[tab]()}
+function render(){if(!me)return;({"t-stock":renderStock,"t-mach":renderMach,"t-req":renderReq,"t-srep":renderSrep,"t-rep":renderRep,"t-usr":renderUsers,"t-set":renderSet})[tab]()}
 function status(i){const t=ymd(Date.now()),empty=+i.qty<=0&&!i.r1&&!i.r2;if(i.exp&&i.exp<t)return["exp","Périmé","bad"];if(empty)return["out","Rupture","bad"];if(i.exp&&(new Date(i.exp)-new Date(t))/864e5<=30)return["soon","Péremption proche","warn"];if(+i.qty<=+i.min&&!i.r1&&!i.r2)return["low","Stock bas","warn"];return["ok","OK","ok"]}
 function lowItems(){return S.items.filter(i=>{const s=status(i)[0];return s==="low"||s==="out"})}
 function checkLow(){if(!("Notification"in window)||Notification.permission!=="granted")return;
@@ -533,6 +543,39 @@ function renderMach(){const M=can("move"),g={};
  $("machwrap").innerHTML=keys.length?keys.map(k=>{const arr=g[k],lows=arr.filter(i=>{const s=status(i)[0];return s!=="ok"}).length;
   return`<div class="box mg"><h2><span>${esc(k)}</span><span class="sub">${arr.length} article${arr.length>1?"s":""}${lows?" · "+lows+" à surveiller":""}</span></h2>`+arr.map(i=>{const s=status(i);
   return`<div class="mrow"><div><b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}${rgSub(i)}</div></div><div class="r"><span class="tag ${s[2]}">${s[1]}</span><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span><b>${esc(i.qty)}</b> ${esc(i.unit)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div></div></div>`}).join("")+`</div>`}).join(""):'<div class="empty">Aucun article.</div>'}
+
+/* ---- demande de stock (bon de commande) ---- */
+let REQ={};
+try{const s=JSON.parse(localStorage.getItem("reqdemande")||"{}");if(s&&typeof s==="object")REQ=s}catch(e){}
+function reqSave(){try{localStorage.setItem("reqdemande",JSON.stringify(REQ))}catch(e){}}
+function reqList(){return Object.keys(REQ).map(id=>S.items.find(x=>x.id===id)).filter(Boolean).map(i=>({i,q:+REQ[i.id]||0})).filter(r=>r.q>0)}
+function renderReq(){
+ Object.keys(REQ).forEach(id=>{if(!S.items.some(x=>x.id===id))delete REQ[id]});
+ const list=reqList();
+ $("reqmeta").textContent=(LAB?LAB.name+" · ":"")+new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})+(me?" · Demande par "+me.name:"");
+ $("reqart").innerHTML='<option value="">Choisir un article…</option>'+S.items.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<option value="${esc(i.id)}">${esc(i.name)}${i.lot?" · lot "+esc(i.lot):""}</option>`).join("");
+ $("reqrows").innerHTML=list.map(r=>`<tr><td data-l="Article"><b>${esc(r.i.name)}</b></td><td data-l="Machine">${esc(r.i.machine)||"—"}</td><td data-l="Lot">${esc(r.i.lot)||"—"}</td><td data-l="Stock">${esc(r.i.qty)} ${esc(r.i.unit)}</td><td data-l="Unité">${esc(r.i.unit)}</td><td data-l="Quantité demandée"><input type="number" min="0" step="any" value="${r.q}" data-reqid="${esc(r.i.id)}" aria-label="Quantité demandée" style="width:6em"></td><td data-l="" style="white-space:nowrap"><button class="sm" data-a="rm" data-id="${esc(r.i.id)}">Retirer</button></td></tr>`).join("");
+ $("reqempty").hidden=list.length>0;
+}
+function reqAdd(){
+ const id=$("reqart").value,q=+$("reqqty").value||0;
+ if(!id)return toast("Choisissez un article.");
+ if(!(q>0))return toast("Entrez une quantité.");
+ REQ[id]=(+REQ[id]||0)+q;reqSave();renderReq();$("reqqty").value=1;toast("Ajouté à la demande");
+}
+$("reqadd").onclick=reqAdd;
+$("reqqty").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();reqAdd()}};
+$("reqrows").onclick=e=>{const b=e.target.closest("button");if(!b||!b.dataset.id)return;delete REQ[b.dataset.id];reqSave();renderReq()};
+$("reqrows").onchange=e=>{const i=e.target.closest("input[data-reqid]");if(!i)return;(+i.value>0)?REQ[i.dataset.reqid]=+i.value:delete REQ[i.dataset.reqid];reqSave();renderReq()};
+$("reqclear").onclick=()=>{if(!Object.keys(REQ).length)return;if(!confirm("Vider la demande ?"))return;REQ={};reqSave();renderReq()};
+$("reqprint").onclick=()=>{
+ if(!Object.keys(REQ).length)return toast("Ajoutez d’abord des articles.");
+ renderReq();
+ document.body.classList.add("req");
+ const done=()=>document.body.classList.remove("req");
+ window.addEventListener("afterprint",done,{once:true});
+ setTimeout(()=>{window.print();setTimeout(done,1200)},80);
+};
 
 $("alerts").onclick=e=>{if(e.target.id==="nbtn")Notification.requestPermission().then(()=>{checkLow();renderStock()})};
 $("stats").onclick=e=>{const b=e.target.closest("button");if(b){filter=filter===b.dataset.f?"":b.dataset.f;renderStock()}};
