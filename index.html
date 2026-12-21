@@ -104,7 +104,7 @@ label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;
 <div id="alerts"></div>
 <div class="stats" id="stats"></div>
 <div class="bar"><input id="q" type="search" placeholder="Rechercher (nom, lot, code, emplacement)" aria-label="Rechercher"><select id="cat" aria-label="Catégorie"></select><select id="mach" aria-label="Machine"></select>
-<button class="p" id="scan">Scanner un code-barres</button><button id="photoscan">Scanner une photo</button><button class="p" id="add">Ajouter un article</button><button id="csv">Exporter CSV</button></div>
+<button class="p" id="scan">Scanner un code-barres</button><button id="photoscan">Scanner une photo</button><button class="p" id="add">Ajouter un article</button><button id="csv">Exporter CSV</button><button id="csvimp">Importer CSV</button><input id="csvfile" type="file" accept=".csv,text/csv" hidden></div>
 <div class="wrap"><table class="rt"><thead id="th"></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>Aucun article.</div></div>
 </section>
 
@@ -302,7 +302,7 @@ function enter(){$("boot").hidden=true;$("auth").hidden=true;$("app").hidden=fal
  const tabs=[["t-stock","Stock"],["t-mach","Machines"]];if(can("reports"))tabs.push(["t-rep","Rapports"]);if(me.role==="owner")tabs.push(["t-usr","Comptes"],["t-set","Paramètres"]);
  $("nav").innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join("");
  $("cat").innerHTML='<option value="">Toutes catégories</option>'+CATS.map(c=>`<option>${c}</option>`).join("");
- $("add").hidden=!can("add");$("pl").hidden=!can("prices");
+ $("add").hidden=!can("add");$("csvimp").hidden=!can("add");$("pl").hidden=!can("prices");
  if(!tabs.some(t=>t[0]===tab))tab="t-stock";go(tab)}
 function go(t){tab=t;["t-stock","t-mach","t-rep","t-usr","t-set"].forEach(s=>$(s).hidden=s!==t);
  [...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.t===t));render()}
@@ -381,6 +381,60 @@ $("f").onsubmit=e=>{e.preventDefault();const f=e.target;
 $("csv").onclick=()=>{const P=can("prices"),h=["Nom","Catégorie","Machine","Lot","Code-barres","Quantité","Unité","Seuil"].concat(P?["Prix"]:[],["Péremption","Emplacement"]);
  const r=S.items.map(i=>[i.name,i.cat,i.machine,i.lot,i.code,i.qty,i.unit,i.min].concat(P?[i.price]:[],[i.exp,i.loc]).map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(","));
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+[h.join(",")].concat(r).join("\n")],{type:"text/csv"}));a.download="stock.csv";a.click()};
+
+/* ---- import CSV ---- */
+function csvRows(text){
+ const s=String(text||"").replace(/^\uFEFF/,"");
+ const first=s.split(/\r?\n/)[0]||"";
+ const sep=(first.split(";").length>first.split(",").length)?";":",";
+ const rows=[];let row=[],cell="",q=false;
+ for(let i=0;i<s.length;i++){const c=s[i];
+  if(q){if(c==='"'){if(s[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+  else if(c==='"')q=true;
+  else if(c===sep){row.push(cell);cell=""}
+  else if(c==="\n"){row.push(cell);rows.push(row);row=[];cell=""}
+  else if(c!=="\r")cell+=c}
+ row.push(cell);rows.push(row);
+ return rows.filter(r=>r.some(v=>String(v).trim()!==""));
+}
+const csvKey=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"");
+const CSVMAP={nom:"name",article:"name",name:"name",libelle:"name",codebarres:"code",code:"code",lot:"lot",ndelot:"lot",nlot:"lot",categorie:"cat",cat:"cat",machine:"machine",quantite:"qty",qte:"qty",qty:"qty",unite:"unit",unit:"unit",seuil:"min",seuilmin:"min",min:"min",prix:"price",prixunitaire:"price",price:"price",peremption:"exp",dateperemption:"exp",expiration:"exp",exp:"exp",emplacement:"loc",loc:"loc"};
+function csvDate(v){const t=String(v||"").trim();if(!t)return"";
+ if(/^\d{4}-\d{2}-\d{2}$/.test(t))return t;
+ const m=t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+ if(m)return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");
+ return""}
+function csvItems(text){
+ const rows=csvRows(text);if(!rows.length)return[];
+ const head=rows[0].map(csvKey).map(k=>CSVMAP[k]||""),out=[];
+ rows.slice(1).forEach(r=>{const o={};head.forEach((k,i)=>{if(k)o[k]=String(r[i]??"").trim()});
+  if(!o.name)return;
+  out.push({name:o.name,cat:o.cat||"",lot:o.lot||"",code:o.code||"",qty:Math.max(0,+String(o.qty||"").replace(",",".")||0),unit:o.unit||"pcs",min:Math.max(0,+String(o.min||"").replace(",",".")||0),price:Math.max(0,+String(o.price||"").replace(",",".")||0),exp:csvDate(o.exp),loc:o.loc||"",machine:o.machine||""})});
+ return out}
+$("csvimp").onclick=()=>$("csvfile").click();
+$("csvfile").onchange=e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ e.target.value="";
+ const reader=new FileReader();
+ reader.onerror=()=>toast("Impossible de lire ce fichier.");
+ reader.onload=()=>{
+  let list=[];try{list=csvItems(reader.result)}catch(er){toast("Fichier CSV illisible.");return}
+  if(!list.length){alert("Aucun article trouvé dans ce fichier.\nLa première ligne doit contenir les titres : Nom, Catégorie, Lot, Code-barres, Quantité, Unité, Seuil, Prix, Péremption, Emplacement.");return}
+  if(!confirm("Ajouter "+list.length+" article"+(list.length>1?"s":"")+" au stock ?"))return;
+  busy($("csvimp"),async()=>{
+   let ok=0,skip=0;const errs=[];
+   for(const it of list){
+    const args={_name:it.name,_cat:it.cat,_lot:it.lot,_code:it.code,_qty:it.qty,_unit:it.unit,_min:it.min,_price:can("prices")?it.price:0,_exp:it.exp||null,_loc:it.loc,_machine:it.machine};
+    const{error}=await sb.rpc("create_item",args);
+    if(error){skip++;errs.push(it.name+" : "+friendly(error))}else ok++;
+   }
+   await refresh();render();
+   toast(ok+" article"+(ok>1?"s":"")+" importé"+(ok>1?"s":"")+(skip?" · "+skip+" non ajouté"+(skip>1?"s":""):""));
+   if(errs.length)alert("Non ajoutés :\n"+errs.slice(0,15).join("\n")+(errs.length>15?"\n…":""));
+  });
+ };
+ reader.readAsText(file,"utf-8");
+};
 
 /* ---- scanner code-barres ---- */
 let scStream=null,scTimer=null,scCb=null;
