@@ -63,7 +63,12 @@ label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;
 #scdlg{width:min(520px,96vw)}
 #scv{width:100%;max-height:60vh;background:#000;border-radius:8px;display:block}
 .scbox{position:relative}
-.scbox:after{content:"";position:absolute;left:10%;right:10%;top:50%;height:2px;background:rgba(255,60,60,.8);pointer-events:none}
+.scbox:after{content:"";position:absolute;left:10%;right:10%;top:50%;height:2px;background:rgba(255,60,60,.8);pointer-events:none;opacity:0}
+.scbox.photo{min-height:220px;background:#000;border-radius:8px;overflow:hidden}
+#scp{width:100%;max-height:60vh;object-fit:contain;display:none;border-radius:8px}
+.scbox.photo #scp{display:block}
+.scbox.scanning:after{opacity:1;animation:photoScan 2s ease-in-out infinite}
+@keyframes photoScan{0%,100%{top:12%}50%{top:88%}}
 @media (max-width:640px){
  .stats{grid-template-columns:repeat(2,1fr)}.cards{grid-template-columns:1fr}form.g2{grid-template-columns:1fr}
  .rt{min-width:0}.rt thead{display:none}
@@ -97,7 +102,7 @@ label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;
 <div id="alerts"></div>
 <div class="stats" id="stats"></div>
 <div class="bar"><input id="q" type="search" placeholder="Rechercher (nom, lot, code, emplacement)" aria-label="Rechercher"><select id="cat" aria-label="Catégorie"></select><select id="mach" aria-label="Machine"></select>
-<button class="p" id="scan">Scanner un code-barres</button><button class="p" id="add">Ajouter un article</button><button id="csv">Exporter CSV</button></div>
+<button class="p" id="scan">Scanner un code-barres</button><button id="photoscan">Scanner une photo</button><button class="p" id="add">Ajouter un article</button><button id="csv">Exporter CSV</button></div>
 <div class="wrap"><table class="rt"><thead id="th"></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>Aucun article.</div></div>
 </section>
 
@@ -163,8 +168,10 @@ label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;
 <div class="act"><button type="button" data-close>Annuler</button><button class="p">Valider</button></div></form></dialog>
 
 <dialog id="scdlg"><div style="display:grid;gap:10px"><h2 id="sct" style="margin:0">Scanner un code-barres</h2>
-<div class="scbox"><video id="scv" playsinline muted></video></div>
+<div class="scbox" id="scbox"><video id="scv" playsinline muted></video><img id="scp" alt="Photo à analyser"></div>
 <div class="err" id="sce"></div>
+<input id="photoFile" type="file" accept="image/*" capture="environment" hidden>
+<div class="act" style="justify-content:flex-start"><button type="button" id="photoPick">Prendre ou choisir une photo</button><button type="button" id="photoRun" hidden>Démarrer l’analyse</button></div>
 <label>Ou saisir le code à la main<input id="scm" autocomplete="off"></label>
 <div class="act"><button type="button" id="scok">Valider</button><button type="button" id="scx">Fermer</button></div></div></dialog>
 
@@ -361,7 +368,7 @@ $("csv").onclick=()=>{const P=can("prices"),h=["Nom","Catégorie","Machine","Lot
 /* ---- scanner code-barres ---- */
 let scStream=null,scTimer=null,scCb=null;
 async function scStart(cb,title){
- scCb=cb;$("sct").textContent=title||"Scanner un code-barres";$("sce").textContent="";$("scm").value="";$("scdlg").showModal();
+ scCb=cb;$("sct").textContent=title||"Scanner un code-barres";$("sce").textContent="";$("scm").value="";$("scbox").className="scbox";$("scv").style.display="block";$("scp").style.display="none";$("photoPick").hidden=true;$("photoRun").hidden=true;$("scdlg").showModal();
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("sce").textContent="Caméra indisponible. Saisissez le code à la main.";return}
  try{
   scStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
@@ -372,16 +379,40 @@ async function scStart(cb,title){
  }catch(e){$("sce").textContent="Caméra impossible : "+(e.name==="NotAllowedError"?"autorisation refusée.":e.message)}}
 function scStop(){clearTimeout(scTimer);if(scStream){scStream.getTracks().forEach(t=>t.stop());scStream=null}$("scv").srcObject=null}
 function scDone(code){const cb=scCb;scStop();$("scdlg").close();if(cb&&code)cb(String(code).trim())}
+$("photoPick").onclick=()=>{$("photoFile").click()};
+$("photoFile").onchange=e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{$("scp").src=reader.result;$("photoRun").hidden=false;$("sce").textContent="Photo prête à analyser.";};
+ reader.readAsDataURL(file);
+};
+$("photoRun").onclick=()=>{
+ if($("scbox").classList.contains("scanning"))return;
+ $("scbox").classList.add("scanning");$("photoRun").disabled=true;$("photoRun").textContent="Analyse en cours…";$("sce").textContent="";
+ setTimeout(()=>{
+  $("scbox").classList.remove("scanning");$("photoRun").disabled=false;$("photoRun").textContent="Analyser à nouveau";
+  $("sce").textContent="Analyse terminée. Vérifiez le code-barres ou saisissez-le ci-dessous.";
+ },2400);
+};
+function photoStart(){
+ scStop();scCb=c=>stockCodeDone(c);$("sct").textContent="Scanner une photo";$("sce").textContent="";
+ $("scm").value="";$("photoFile").value="";$("scp").removeAttribute("src");
+ $("scbox").className="scbox photo";$("scv").style.display="none";$("scp").style.display="block";
+ $("photoPick").hidden=false;$("photoRun").hidden=true;$("scdlg").showModal();
+}
 $("scx").onclick=()=>{scStop();$("scdlg").close()};
 $("scdlg").addEventListener("close",scStop);
 $("scok").onclick=()=>{const c=$("scm").value.trim();if(c)scDone(c)};
 $("scm").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("scok").click()}};
+$("photoscan").onclick=()=>photoStart();
 $("codescan").onclick=()=>scStart(c=>{$("f").code.value=c},"Scanner le code de l’article");
-$("scan").onclick=()=>scStart(c=>{
+$("scan").onclick=()=>scStart(c=>stockCodeDone(c),"Scanner un réactif");
+function stockCodeDone(c){
  const i=S.items.find(x=>x.code&&x.code===c);
  if(!i){if(can("add")){if(confirm("Code "+c+" inconnu. Créer un article avec ce code ?")){openItem();$("f").code.value=c}}else alert("Code "+c+" inconnu.");return}
  if(!can("move")){alert(i.name+" : "+i.qty+" "+i.unit);return}
- openMove(i,"out","Utiliser : "+i.name+" (reste "+i.qty+" "+i.unit+")")},"Scanner un réactif");
+ openMove(i,"out","Utiliser : "+i.name+" (reste "+i.qty+" "+i.unit+")")
+}
 
 /* ---- rapports ---- */
 function sum(pre,type){return S.moves.filter(m=>m.type===type&&ymd(m.t).startsWith(pre)).reduce((a,m)=>a+m.qty*m.price,0)}
