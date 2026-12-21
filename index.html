@@ -136,6 +136,7 @@ img,svg{max-width:100%}
  body.req #t-srep{display:none!important}
  body.req #t-req{display:block!important}
  #t-req input{border:0!important;background:none!important;padding:0!important;box-shadow:none!important;width:auto!important}
+ #t-req button,#t-req .reqhint{display:none!important}
  #t-srep h2{color:#000;border-bottom:1px solid #999;padding-bottom:3px}
  .wrap,.box{box-shadow:none!important;border:1px solid #999!important;border-radius:0!important;background:#fff!important;color:#000!important}
  .cards{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))!important}
@@ -214,7 +215,7 @@ img,svg{max-width:100%}
 
 <section id="t-req" hidden>
 <div class="rephead"><h2>Demande de stock</h2><div class="sub" id="reqmeta"></div></div>
-<p class="sub">Choisissez les articles et les quantités dont vous avez besoin, puis appuyez sur « Imprimer / PDF ». Le fichier PDF contient toute la demande.</p>
+<p class="sub reqhint">Choisissez les articles et les quantités dont vous avez besoin, puis appuyez sur « Imprimer / PDF ». Le fichier PDF contient toute la demande.</p>
 <div class="bar repctl"><select id="reqart" aria-label="Article"></select><input id="reqqty" type="number" min="0" step="any" value="1" aria-label="Quantité" style="width:7em"><button class="p" id="reqadd">Ajouter</button><button class="p" id="reqprint">Imprimer / PDF</button><button id="reqclear">Vider</button></div>
 <div class="wrap"><table class="rt" style="min-width:600px"><thead><tr><th>Article</th><th>Machine</th><th>Lot</th><th>Stock</th><th>Unité</th><th>Quantité demandée</th><th></th></tr></thead><tbody id="reqrows"></tbody></table><div class="empty" id="reqempty" hidden>Aucun article dans la demande.</div></div>
 </section>
