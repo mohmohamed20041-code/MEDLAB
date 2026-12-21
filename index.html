@@ -404,7 +404,8 @@ $("reqf").onsubmit=e=>{e.preventDefault();busy($("rbt"),async()=>{
   if(!res.ok||!d.ok)throw new Error(d.error||"Le service e-mail n’est pas encore activé. Écrivez au service WhatsApp "+SVC_PHONE+".");
   $("aem").value=em;try{localStorage.setItem("reqmail",em)}catch(e){}
   r.style.color="var(--ok)";r.textContent="Demande envoyée. Après le paiement, le code arrive à "+em+".";
- }catch(er){r.textContent=friendly(er)}
+ }catch(er){const m=String((er&&er.message)||er||"");
+  r.textContent=/Failed to fetch|NetworkError|Load failed|fetch/i.test(m)?"Le service e-mail n’est pas encore activé. Écrivez au service WhatsApp "+SVC_PHONE+".":friendly(er)}
 })};
 
 /* ---- chargement des données ---- */
