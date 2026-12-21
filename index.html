@@ -170,8 +170,9 @@ label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;
 <dialog id="scdlg"><div style="display:grid;gap:10px"><h2 id="sct" style="margin:0">Scanner un code-barres</h2>
 <div class="scbox" id="scbox"><video id="scv" playsinline muted></video><img id="scp" alt="Photo à analyser"></div>
 <div class="err" id="sce"></div>
-<input id="photoFile" type="file" accept="image/*" capture="environment" hidden>
-<div class="act" style="justify-content:flex-start"><button type="button" id="photoPick">Prendre ou choisir une photo</button><button type="button" id="photoRun" hidden>Démarrer l’analyse</button></div>
+<input id="photoFile" type="file" accept="image/*" hidden>
+<input id="cameraFile" type="file" accept="image/*" capture="environment" hidden>
+<div class="act" style="justify-content:flex-start"><button type="button" id="photoPick">Choisir depuis la galerie</button><button type="button" id="cameraPick">Prendre une photo</button><button type="button" id="photoRun" hidden>Démarrer l’analyse</button></div>
 <label>Ou saisir le code à la main<input id="scm" autocomplete="off"></label>
 <div class="act"><button type="button" id="scok">Valider</button><button type="button" id="scx">Fermer</button></div></div></dialog>
 
@@ -380,12 +381,16 @@ async function scStart(cb,title){
 function scStop(){clearTimeout(scTimer);if(scStream){scStream.getTracks().forEach(t=>t.stop());scStream=null}$("scv").srcObject=null}
 function scDone(code){const cb=scCb;scStop();$("scdlg").close();if(cb&&code)cb(String(code).trim())}
 $("photoPick").onclick=()=>{$("photoFile").click()};
-$("photoFile").onchange=e=>{
+$("cameraPick").onclick=()=>{$("cameraFile").click()};
+function loadPhoto(e){
  const file=e.target.files&&e.target.files[0];if(!file)return;
  const reader=new FileReader();
  reader.onload=()=>{$("scp").src=reader.result;$("photoRun").hidden=false;$("sce").textContent="Photo prête à analyser.";};
+ reader.onerror=()=>{$("sce").textContent="Impossible de lire cette image. Choisissez un autre fichier.";};
  reader.readAsDataURL(file);
-};
+}
+$("photoFile").onchange=loadPhoto;
+$("cameraFile").onchange=loadPhoto;
 $("photoRun").onclick=()=>{
  if($("scbox").classList.contains("scanning"))return;
  $("scbox").classList.add("scanning");$("photoRun").disabled=true;$("photoRun").textContent="Analyse en cours…";$("sce").textContent="";
@@ -396,7 +401,7 @@ $("photoRun").onclick=()=>{
 };
 function photoStart(){
  scStop();scCb=c=>stockCodeDone(c);$("sct").textContent="Scanner une photo";$("sce").textContent="";
- $("scm").value="";$("photoFile").value="";$("scp").removeAttribute("src");
+ $("scm").value="";$("photoFile").value="";$("cameraFile").value="";$("scp").removeAttribute("src");
  $("scbox").className="scbox photo";$("scv").style.display="none";$("scp").style.display="block";
  $("photoPick").hidden=false;$("photoRun").hidden=true;$("scdlg").showModal();
 }
