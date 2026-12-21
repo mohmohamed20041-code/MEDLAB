@@ -141,7 +141,17 @@ img,svg{max-width:100%}
  .rt th,.rt td{display:table-cell!important;border-color:#ccc!important}
  .rt td::before{content:none!important}
  .tag{background:transparent!important;color:#000!important;padding:0;font-weight:700}
+ body.pl>*{display:none!important}
+ body.pl #labels{display:flex!important}
 }
+
+/* ---- étiquettes de code-barres ---- */
+#labels{display:none;flex-wrap:wrap;gap:6px;background:#fff;color:#000}
+.lbl{border:1px dashed #999;border-radius:4px;padding:6px 8px;width:200px;font:11px/1.3 "Segoe UI",system-ui,sans-serif;color:#000;background:#fff;page-break-inside:avoid;break-inside:avoid}
+.lbl .ln{font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbl .bc svg{width:100%;height:auto;display:block}
+.lbl .inf{color:#333}
+@media print{body.pl{background:#fff!important}}
 </style>
 </head>
 <body>
@@ -176,7 +186,7 @@ img,svg{max-width:100%}
 <div id="alerts"></div>
 <div class="stats" id="stats"></div>
 <div class="bar"><input id="q" type="search" placeholder="Rechercher (nom, lot, code, emplacement)" aria-label="Rechercher"><select id="cat" aria-label="Catégorie"></select><select id="mach" aria-label="Machine"></select>
-<button class="p" id="scan">Scanner un code-barres</button><button id="photoscan">Scanner une photo</button><button class="p" id="add">Ajouter un article</button><button id="csv">Exporter CSV</button><button id="csvimp">Importer CSV</button><input id="csvfile" type="file" accept=".csv,text/csv" hidden></div>
+<button class="p" id="scan">Scanner un code-barres</button><button id="photoscan">Scanner une photo</button><button class="p" id="add">Ajouter un article</button><button id="bcprint">🏷️ Imprimer les codes-barres</button><button id="csv">Exporter CSV</button><button id="csvimp">Importer CSV</button><input id="csvfile" type="file" accept=".csv,text/csv" hidden></div>
 <div class="wrap"><table class="rt"><thead id="th"></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>Aucun article. Importez un CSV pour commencer.</div></div>
 </section>
 
@@ -226,6 +236,7 @@ img,svg{max-width:100%}
 <h2 style="margin:0">Abonnement</h2>
 <p class="sub" id="subline" style="margin:0">—</p>
 <p class="sub" style="margin:0">Les codes d’un mois ou d’un an arrivent par e-mail. Demandez-les depuis l’écran de connexion.</p>
+<p class="sub" style="margin:0">Le code <b>MEDLAB-2026</b> est illimité : il donne un abonnement sans date de fin.</p>
 </div></div>
 <div class="box" id="setlab" style="max-width:520px"><div style="display:grid;gap:10px">
 <label>Nom du laboratoire<input id="sname"></label>
@@ -287,9 +298,11 @@ img,svg{max-width:100%}
 <div class="err f" id="pe"></div>
 <div class="act"><button type="button" data-close>Annuler</button><button class="p">Enregistrer</button></div></form></dialog>
 
+<div id="labels" hidden></div>
 <div id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <script>
 const SB_URL="https://aahfpustlmdciwgtktak.supabase.co";
 const SB_KEY="sb_publishable_kcu70zW9cIffocKapnG5Nw_HQK1VL1p";
@@ -301,7 +314,7 @@ const codeOk=c=>!!c&&(ACTIVE_CODE?c===ACTIVE_CODE:CODES.includes(c));
 const SVC_PHONE="+213540630996";
 const MAIL_URL=SB_URL+"/functions/v1/mail";
 let SUB=null,lastCodeErr=false;
-async function loadSub(){try{const{data}=await sb.rpc("my_sub");SUB=data&&data.ends_at?data:null}catch(e){SUB=null}}
+async function loadSub(){try{const{data}=await sb.rpc("my_sub");SUB=data&&(data.ends_at||data.unlimited)?data:null}catch(e){SUB=null}}
 async function applyCode(c){
  lastCodeErr=true;
  const fail=m=>{const e=new Error(m);throw e};
@@ -317,7 +330,8 @@ async function applyCode(c){
  }
  const d=(r&&r.data)||{};
  if(!d.ok){if(d.reason==="used")fail("Ce code est déjà utilisé par un autre laboratoire.");fail("Code d’inscription incorrect ou déjà utilisé. Demandez-le au service WhatsApp "+SVC_PHONE+".")}
- if(d.ends_at)SUB={ends_at:d.ends_at,plan:d.plan};
+ if(d.unlimited)SUB={plan:"illimite",unlimited:true};
+ else if(d.ends_at)SUB={ends_at:d.ends_at,plan:d.plan};
  try{localStorage.setItem("inscode",c)}catch(e){}
  lastCodeErr=false;
 }
@@ -327,7 +341,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const pad=n=>String(n).padStart(2,"0");
 const ymd=t=>{const d=new Date(t);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 let sb=null,me=null,LAB=null,S={items:[],moves:[],members:[],cur:"DA"};
-let filter="",editId=null,moveRef=null,editUid=null,authMode="login",tab="t-stock",busyFlag=false;
+let filter="",editId=null,moveRef=null,editUid=null,authMode="login",tab="t-stock",busyFlag=false,lastList=[];
 const notified=new Set();
 const can=p=>!!me&&(me.role==="owner"||!!(me.perms&&me.perms[p]));
 const fmt=n=>(+n||0).toLocaleString("fr-FR",{maximumFractionDigits:2})+" "+(S.cur||"");
@@ -466,12 +480,13 @@ function renderStock(){const P=can("prices"),q=$("q").value.toLowerCase(),c=$("c
  $("stats").innerHTML=defs.map(d=>`<button class="stat ${filter===d[0]?"on":""}" data-f="${d[0]}"><b>${d[2]}</b><span>${d[1]}</span></button>`).join("");
  $("th").innerHTML="<tr><th>Article</th><th>Machine</th><th>Quantité</th><th>Seuil min.</th>"+(P?"<th>Prix</th>":"")+"<th>Péremption</th><th>Emplacement</th><th>État</th><th></th></tr>";
  const list=S.items.filter(i=>{const s=status(i)[0];if(filter==="low"&&!(s==="low"||s==="out"))return false;if(filter&&filter!=="low"&&s!==filter)return false;if(c&&i.cat!==c)return false;if(mc&&i.machine!==mc)return false;return !q||[i.name,i.lot,i.loc,i.code,i.machine].join(" ").toLowerCase().includes(q)});
+ lastList=list;
  const M=can("move");
  $("rows").innerHTML=list.map(i=>{const s=status(i);
  return`<tr><td data-l="Article"><span><b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}</div></span></td><td data-l="Machine">${esc(i.machine)||"—"}</td>
 <td data-l="Quantité"><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span>${esc(i.qty)} ${esc(i.unit)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div></td>
 <td data-l="Seuil min.">${esc(i.min)}</td>${P?`<td data-l="Prix">${fmt(i.price)}</td>`:""}<td data-l="Péremption">${esc(i.exp)||"—"}</td><td data-l="Emplacement">${esc(i.loc)||"—"}</td><td data-l="État"><span class="tag ${s[2]}">${s[1]}</span></td>
-<td data-l="" style="white-space:nowrap">${can("edit")?`<button class="sm" data-a="edit" data-id="${esc(i.id)}">Modifier</button> `:""}${can("del")?`<button class="sm" data-a="del" data-id="${esc(i.id)}">Supprimer</button>`:""}</td></tr>`}).join("");
+<td data-l="" style="white-space:nowrap">${i.code?`<button class="sm" data-a="bc" data-id="${esc(i.id)}" title="Imprimer le code-barres" aria-label="Imprimer le code-barres">🏷️</button> `:""}${can("edit")?`<button class="sm" data-a="edit" data-id="${esc(i.id)}">Modifier</button> `:""}${can("del")?`<button class="sm" data-a="del" data-id="${esc(i.id)}">Supprimer</button>`:""}</td></tr>`}).join("");
  $("empty").hidden=list.length>0}
 function renderMach(){const M=can("move"),g={};
  S.items.forEach(i=>{const k=i.machine||"Sans machine";(g[k]=g[k]||[]).push(i)});
@@ -490,7 +505,21 @@ function openMove(i,type,title){moveRef={id:i.id};const f=$("mf");f.reset();f.t.
  $("mt").textContent=title||((type==="in"?"Entrée : ":"Sortie : ")+i.name+" (reste "+i.qty+" "+i.unit+")");
  $("mpl").hidden=!(can("prices")&&type==="in");$("mdlg").showModal()}
 $("mf").t.onchange=e=>{$("mpl").hidden=!(can("prices")&&e.target.value==="in")};
+/* ---- étiquettes de code-barres (impression) ---- */
+function printLabels(list){
+ if(typeof JsBarcode!=="function"){toast("La bibliothèque des codes-barres ne charge pas. Vérifiez internet, puis réessayez.");return}
+ const withCode=(list||[]).filter(i=>i&&i.code);
+ if(!withCode.length){toast("Aucun article avec un code-barres.");return}
+ $("labels").innerHTML=withCode.map(i=>`<div class="lbl"><div class="ln">${esc(LAB?LAB.name:"")}</div><div class="ln">${esc(i.name)}</div><div class="bc" data-c="${esc(i.code)}"></div><div class="inf">Lot ${esc(i.lot)||"—"}${i.exp?" · Péremption "+esc(i.exp):""}</div></div>`).join("");
+ $("labels").querySelectorAll(".bc").forEach(el=>{try{JsBarcode(el,el.dataset.c,{format:"CODE128",width:1.5,height:44,fontSize:11,displayValue:true,margin:0})}catch(e){el.textContent=el.dataset.c}});
+ document.body.classList.add("pl");$("labels").hidden=false;
+ const done=()=>{document.body.classList.remove("pl");$("labels").hidden=true};
+ window.addEventListener("afterprint",done,{once:true});
+ setTimeout(()=>{window.print();setTimeout(done,1200)},80);
+}
+$("bcprint").onclick=()=>printLabels(lastList);
 function rowAction(e){const b=e.target.closest("button");if(!b||!b.dataset.id)return;const id=b.dataset.id,i=S.items.find(x=>x.id===id),a=b.dataset.a;if(!i)return;
+ if(a==="bc")return printLabels([i]);
  if(a==="edit")return openItem(i);
  if(a==="del"){if(!confirm("Supprimer « "+i.name+" » ?"))return;
   busy(null,async()=>{try{const{data,error}=await sb.from("items").delete().eq("id",id).select("id");if(error)throw error;if(!data.length)throw new Error("Permission refusée.");await refresh();render();toast("Article supprimé")}catch(er){toast(friendly(er))}});return}
@@ -804,6 +833,7 @@ $("uf").onsubmit=e=>{e.preventDefault();const f=e.target,n=f.n.value.trim(),em=f
 
 /* ---- paramètres et mot de passe ---- */
 function subText(){
+ if(SUB&&(SUB.unlimited||SUB.plan==="illimite"))return"Abonnement illimité : aucune date de fin.";
  if(!SUB||!SUB.ends_at)return"Aucun abonnement actif. Envoyez un code à la connexion pour activer l’abonnement.";
  const d=new Date(SUB.ends_at),end=Date.parse(SUB.ends_at),days=Math.ceil((end-Date.now())/86400000);
  const plan=SUB.plan==="an"?"1 an":SUB.plan==="mois"?"1 mois":SUB.plan?"sur mesure":"—";

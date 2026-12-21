@@ -350,6 +350,10 @@ grant select on public.app_codes to anon, authenticated;
 
 insert into public.app_codes (id, code) values (1, 'MEDLAB-2026') on conflict (id) do nothing;
 
+-- Code maitre illimite : un laboratoire qui entre MEDLAB-2026 n'a plus de
+-- date de fin d'abonnement.
+alter table public.labs add column if not exists unlimited boolean not null default false;
+
 create or replace function public.set_code(_code text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
@@ -392,6 +396,11 @@ begin
   if _uid is null then raise exception 'Connexion requise'; end if;
   select lab_id into _lab from public.members where user_id = _uid limit 1;
   if _lab is null then raise exception 'Aucun laboratoire'; end if;
+  -- Code maitre illimite : accepte par tous les laboratoires, sans date de fin.
+  if upper(btrim(_code)) = 'MEDLAB-2026' then
+    update public.labs set unlimited = true where id = _lab;
+    return jsonb_build_object('ok', true, 'plan', 'illimite', 'unlimited', true);
+  end if;
   select * into _r from public.codes where code = upper(btrim(_code));
   if not found then return jsonb_build_object('ok', false, 'reason', 'unknown'); end if;
   if _r.used_by is not null and _r.used_by <> _lab then
@@ -412,6 +421,9 @@ declare _lab uuid; _r record;
 begin
   select lab_id into _lab from public.members where user_id = auth.uid() limit 1;
   if _lab is null then return '{}'::jsonb; end if;
+  if exists (select 1 from public.labs where id = _lab and unlimited) then
+    return jsonb_build_object('plan', 'illimite', 'unlimited', true);
+  end if;
   select plan, ends_at into _r from public.codes
     where used_by = _lab and ends_at is not null order by ends_at desc limit 1;
   if not found then return '{}'::jsonb; end if;
