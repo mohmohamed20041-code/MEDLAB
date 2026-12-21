@@ -42,7 +42,8 @@ Le fichier est [supabase/functions/mail/index.ts](supabase/functions/mail/index.
 2. Il entre son e-mail, choisit « 1 mois » ou « 1 an », puis valide.
 3. Il reçoit un e-mail « Demande reçue » avec le numéro WhatsApp pour payer.
 4. Après le paiement, il reçoit son code `MED-XXXX-XXXX` par e-mail.
-5. Il entre le code dans le champ « Code d’inscription » à la connexion.
+5. Il entre le code dans le champ « Code d’inscription », sur l’écran
+   « Créer un nouveau laboratoire ». À la connexion, le code n’est pas demandé.
 
 **Vous** :
 

@@ -147,7 +147,7 @@ async function onRequest(body: any, url: URL) {
       `<h2>Demande reçue</h2>
 <p>Votre code MEDLAB pour <b>${esc(label)}</b> arrive à cette adresse après le paiement.</p>
 <p>Pour payer ou poser une question, écrivez sur WhatsApp : <b>${esc(PHONE)}</b>.</p>
-<p class="m">Ensuite, entrez le code à la connexion, dans le champ « Code d’inscription ».</p>`,
+<p class="m">Ensuite, ouvrez MEDLAB, appuyez sur « Créer un nouveau laboratoire », et entrez le code dans le champ « Code d’inscription ».</p>`,
     );
   } catch (_e) {
     // Le service est deja prevenu : on ne bloque pas la demande.
@@ -179,7 +179,7 @@ async function onSend(body: any) {
     `<h2>Votre code MEDLAB</h2>
 <p>Abonnement : <b>${esc(planLabel(row.plan, row.days))}</b></p>
 <p style="font-size:26px;font-weight:700;letter-spacing:2px;color:#0b7a6b;margin:14px 0">${esc(code)}</p>
-<p>Ouvrez MEDLAB, entrez ce code dans le champ « Code d’inscription », puis votre e-mail et votre mot de passe.</p>
+<p>Ouvrez MEDLAB, appuyez sur « Créer un nouveau laboratoire », puis entrez ce code dans le champ « Code d’inscription ». Le code n’est demandé qu’à la création du laboratoire, plus à la connexion.</p>
 <p class="m">Le code se lie à un seul laboratoire et sert une seule fois. Il prolonge l’abonnement en cours.</p>`,
   );
   return html(

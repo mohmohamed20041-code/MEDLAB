@@ -246,7 +246,7 @@ img,svg{max-width:100%}
 <div class="err" id="se"></div></div></div>
 <div class="box" style="max-width:520px;margin-top:12px"><div style="display:grid;gap:10px">
 <h2 style="margin:0">Code d’inscription</h2>
-<p class="sub" style="margin:0">Les clients doivent entrer ce code pour créer un compte ou se connecter. Donnez-le après le paiement. Le code actuel s’affiche ici.</p>
+<p class="sub" style="margin:0">Les clients entrent ce code seulement pour créer un nouveau laboratoire. À la connexion, le code n’est plus demandé. Donnez-le après le paiement. Le code actuel s’affiche ici.</p>
 <label>Code en cours<span style="display:flex;gap:6px"><input id="icod" readonly><button type="button" id="icopy">Copier</button></span></label>
 <label>Nouveau code<input id="icnew" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="4 caractères minimum"></label>
 <div class="act" style="justify-content:flex-start"><button class="p" id="isave">Changer le code</button></div>
@@ -383,14 +383,14 @@ function showAuth(m){authMode=m;$("boot").hidden=true;$("app").hidden=true;$("au
  $("lln").hidden=!(lab||sign);$("lmn").hidden=!(lab||sign);$("lem").hidden=lab;$("lpw").hidden=lab;$("acl").hidden=!sign;
  $("ab").textContent=lab?"Créer le laboratoire":sign?"Créer le compte":"Se connecter";
  $("swap").textContent=lab?"Se déconnecter":sign?"J’ai déjà un compte":"Créer un nouveau laboratoire";
- $("svcbox").hidden=lab;$("lcod").hidden=lab;
+ $("svcbox").hidden=!sign;$("lcod").hidden=m==="login";
  $("af").reset();try{$("acode").value=localStorage.getItem("inscode")||"";const rm=localStorage.getItem("reqmail");if(rm&&!$("aem").value)$("aem").value=rm}catch(e){}}
 $("swap").onclick=async()=>{if(authMode==="lab"){await sb.auth.signOut();showAuth("login")}else showAuth(authMode==="login"?"signup":"login")};
 $("af").onsubmit=e=>{e.preventDefault();busy($("ab"),async()=>{$("ae").textContent="";
  const em=$("aem").value.trim(),pw=$("apw").value,lab=$("alab").value.trim(),nm=$("aname").value.trim();
  const code=$("acode").value.trim().toUpperCase();
  try{
-  if(authMode!=="lab"&&code.length<4){try{localStorage.removeItem("inscode")}catch(e){}throw new Error("Code d’inscription manquant. Demandez-le au service WhatsApp "+SVC_PHONE+".")}
+  if(authMode!=="login"&&code.length<4){try{localStorage.removeItem("inscode")}catch(e){}throw new Error("Code d’inscription manquant. Demandez-le par e-mail à la création du compte, ou au service WhatsApp "+SVC_PHONE+".")}
   if(authMode==="login"){
    if(!em||!pw)throw new Error("E-mail et mot de passe requis.");
    const{error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)throw error;
@@ -404,7 +404,7 @@ $("af").onsubmit=e=>{e.preventDefault();busy($("ab"),async()=>{$("ae").textConte
    if(!lab||!nm)throw new Error("Remplissez les deux champs.");
    const{error}=await sb.rpc("create_lab",{_lab_name:lab,_my_name:nm});if(error)throw error;
   }
-  if(authMode!=="lab")await applyCode(code);
+  if(authMode==="signup")await applyCode(code);
   await loadAll();
  }catch(er){if(lastCodeErr){try{await sb.auth.signOut()}catch(e){}}
   $("ae").textContent=friendly(er)}})};
