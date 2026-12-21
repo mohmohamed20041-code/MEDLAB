@@ -170,9 +170,10 @@ label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;
 <dialog id="scdlg"><div style="display:grid;gap:10px"><h2 id="sct" style="margin:0">Scanner un code-barres</h2>
 <div class="scbox" id="scbox"><video id="scv" playsinline muted></video><img id="scp" alt="Photo à analyser"></div>
 <div class="err" id="sce"></div>
+<div class="box" id="photoResults" hidden></div>
 <input id="photoFile" type="file" accept="image/*" hidden>
 <input id="cameraFile" type="file" accept="image/*" capture="environment" hidden>
-<div class="act" style="justify-content:flex-start"><button type="button" id="photoPick">Choisir depuis la galerie</button><button type="button" id="cameraPick">Prendre une photo</button><button type="button" id="photoRun" hidden>Démarrer l’analyse</button></div>
+<div class="act" style="justify-content:flex-start"><button type="button" id="photoPick">Choisir depuis la galerie</button><button type="button" id="cameraPick">Prendre une photo</button><button type="button" id="photoRun" hidden>Lire l’étiquette</button><button type="button" class="p" id="photoAdd" hidden>Vérifier et ajouter au stock</button></div>
 <label>Ou saisir le code à la main<input id="scm" autocomplete="off"></label>
 <div class="act"><button type="button" id="scok">Valider</button><button type="button" id="scx">Fermer</button></div></div></dialog>
 
@@ -384,23 +385,93 @@ $("photoPick").onclick=()=>{$("photoFile").click()};
 $("cameraPick").onclick=()=>{$("cameraFile").click()};
 function loadPhoto(e){
  const file=e.target.files&&e.target.files[0];if(!file)return;
+ e.target.value="";
+ photoOcrResult=null;$("photoResults").hidden=true;$("photoAdd").hidden=true;
  const reader=new FileReader();
- reader.onload=()=>{$("scp").src=reader.result;$("photoRun").hidden=false;$("sce").textContent="Photo prête à analyser.";};
+ reader.onload=()=>{$("scp").src=reader.result;$("photoRun").hidden=false;$("sce").textContent="Photo prête. Appuyez sur « Lire le code-barres ».";};
  reader.onerror=()=>{$("sce").textContent="Impossible de lire cette image. Choisissez un autre fichier.";};
  reader.readAsDataURL(file);
 }
 $("photoFile").onchange=loadPhoto;
 $("cameraFile").onchange=loadPhoto;
-$("photoRun").onclick=()=>{
+let photoOcrResult=null, tesseractPromise=null;
+function loadTesseract(){
+ if(window.Tesseract)return Promise.resolve(window.Tesseract);
+ if(!tesseractPromise)tesseractPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");
+  script.src="https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js";
+  script.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(new Error("OCR indisponible"));
+  script.onerror=()=>reject(new Error("Impossible de charger le moteur OCR"));
+  document.head.appendChild(script);
+ });
+ return tesseractPromise;
+}
+function parseProductLabel(text){
+ const lines=text.split(/\r?\n/).map(line=>line.replace(/\s+/g," ").trim()).filter(Boolean);
+ const glucose=lines.some(line=>/glucose|glu\b/i.test(line));
+ const godPod=/god\s*[-–]?\s*pod/i.test(text);
+ const name=glucose?(godPod?"Glu (GOD-POD)":"Glu (Glucose kit)"):"";
+ const lotMatch=text.match(/\bLOT\b\s*[:#-]?\s*([A-Z0-9][A-Z0-9/-]{3,})/i);
+ const dateMatch=text.match(/\b(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}[\/.-]\d{1,2}[\/.-]\d{1,2})\b/);
+ let expiry="";
+ if(dateMatch){
+  const parts=dateMatch[1].split(/[\/.-]/);
+  let year,month,day;
+  if(parts[0].length===4)[year,month,day]=parts;
+  else{[day,month,year]=parts;if(year.length===2)year="20"+year}
+  if(+month>=1&&+month<=12&&+day>=1&&+day<=31)expiry=`${year}-${month.padStart(2,"0")}-${day.padStart(2,"0")}`;
+ }
+ const content=key=>{
+  const match=text.match(new RegExp(`\\b${key}\\s*[:=-]?\\s*(\\d+\\s*[x×]\\s*\\d+(?:[.,]\\d+)?\\s*m\\s*l)`, "i"));
+  return match?match[1].replace(/\s*[x×]\s*/i," × ").replace(/\s*m\s*l/i," mL").replace(/\s+/g," ").trim():"";
+ };
+ return {name,lot:lotMatch?lotMatch[1]:"",expiry,r1:content("R1"),r2:content("R2")};
+}
+$("photoRun").onclick=async()=>{
  if($("scbox").classList.contains("scanning"))return;
- $("scbox").classList.add("scanning");$("photoRun").disabled=true;$("photoRun").textContent="Analyse en cours…";$("sce").textContent="";
- setTimeout(()=>{
-  $("scbox").classList.remove("scanning");$("photoRun").disabled=false;$("photoRun").textContent="Analyser à nouveau";
-  $("sce").textContent="Analyse terminée. Vérifiez le code-barres ou saisissez-le ci-dessous.";
- },2400);
+ if(!$("scp").naturalWidth){$("sce").textContent="Choisissez d’abord une photo.";return}
+ $("scbox").classList.add("scanning");$("photoRun").disabled=true;$("photoAdd").hidden=true;$("photoResults").hidden=true;$("photoRun").textContent="Lecture…";$("sce").textContent="Chargement de la lecture de texte…";
+ let worker;
+ try{
+  await $("scp").decode();
+  const Tesseract=await loadTesseract();
+  worker=await Tesseract.createWorker("fra+eng",1,{logger:message=>{
+   if(message.status==="recognizing text")$("sce").textContent=`Lecture de l’étiquette… ${Math.round((message.progress||0)*100)} %`;
+   else if(message.status)$("sce").textContent="Préparation de la lecture…";
+  }});
+  const result=await worker.recognize($("scp"));
+  photoOcrResult=parseProductLabel(result.data.text||"");
+  const d=photoOcrResult;
+  const composition=[d.r1&&`R1 ${d.r1}`,d.r2&&`R2 ${d.r2}`].filter(Boolean).join(" · ");
+  $("photoResults").innerHTML=`<b>Informations lues — vérifiez avant l’ajout</b><div style="margin-top:6px"><b>Nom :</b> ${esc(d.name)||"Non détecté"}<br><b>N° lot :</b> ${esc(d.lot)||"Non détecté"}<br><b>Péremption :</b> ${esc(d.expiry?new Date(d.expiry+"T00:00:00").toLocaleDateString("fr-FR"):"")||"Non détectée"}<br><b>Contenu :</b> ${esc(composition)||"Non détecté"}</div>`;
+  $("photoResults").hidden=false;
+  $("photoAdd").hidden=false;
+  $("sce").textContent=d.name?"Étiquette lue. Vérifiez les informations détectées.":"Texte lu, mais le nom du produit n’a pas été reconnu. Vous pourrez le saisir avant l’ajout.";
+ }catch(error){
+  console.error("Photo OCR failed",error);
+  $("sce").textContent="La lecture a échoué. Vérifiez votre connexion, puis réessayez avec une photo plus nette.";
+ }finally{
+  if(worker)await worker.terminate();
+  $("scbox").classList.remove("scanning");$("photoRun").disabled=false;$("photoRun").textContent="Réessayer";
+ }
+};
+$("photoAdd").onclick=()=>{
+ if(!photoOcrResult)return;
+ const d=photoOcrResult, composition=[d.r1&&`R1 ${d.r1}`,d.r2&&`R2 ${d.r2}`].filter(Boolean).join(", ");
+ $("scdlg").close();
+ openItem();
+ const f=$("f");
+ f.name.value=[d.name,composition].filter(Boolean).join(" — ");
+ f.cat.value="Réactif";
+ f.lot.value=d.lot;
+ f.exp.value=d.expiry;
+ f.qty.value="1";
+ f.unit.value="kit(s)";
+ $("fe").textContent="Vérifiez les champs détectés et la quantité avant d’enregistrer le stock.";
 };
 function photoStart(){
  scStop();scCb=c=>stockCodeDone(c);$("sct").textContent="Scanner une photo";$("sce").textContent="";
+ photoOcrResult=null;$("photoResults").hidden=true;$("photoAdd").hidden=true;
  $("scm").value="";$("photoFile").value="";$("cameraFile").value="";$("scp").removeAttribute("src");
  $("scbox").className="scbox photo";$("scv").style.display="none";$("scp").style.display="block";
  $("photoPick").hidden=false;$("photoRun").hidden=true;$("scdlg").showModal();
