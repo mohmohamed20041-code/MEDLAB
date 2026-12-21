@@ -367,7 +367,7 @@ grant execute on function public.set_code(text) to authenticated;
 
 -- =====================================================================
 -- Abonnement : codes d'un mois, d'un an ou sur mesure (ajout).
--- Le bot WhatsApp ecrit dans public.codes. L'application envoie le code
+-- La fonction Edge "mail" ecrit dans public.codes. L'application envoie le code
 -- a la connexion : redeem_code() enregistre la date de fin.
 -- A coller seul dans SQL Editor si la base existe deja.
 -- =====================================================================
@@ -422,3 +422,27 @@ revoke all on function public.redeem_code(text) from public, anon;
 revoke all on function public.my_sub() from public, anon;
 grant execute on function public.redeem_code(text) to authenticated;
 grant execute on function public.my_sub() to authenticated;
+
+-- =====================================================================
+-- Codes par e-mail : le client demande un code depuis l'ecran de
+-- connexion. La fonction Edge "mail" enregistre la demande, previent le
+-- service par e-mail, puis envoie le code au client apres le paiement.
+-- A coller seul dans SQL Editor si la base existe deja.
+-- =====================================================================
+
+create table if not exists public.code_requests (
+  id         uuid primary key default gen_random_uuid(),
+  email      text not null check (position('@' in email) > 1),
+  plan       text not null check (plan in ('mois', 'an', 'perso')),
+  days       int  not null check (days between 1 and 3650),
+  token      text not null,
+  created_at timestamptz not null default now(),
+  sent_at    timestamptz,
+  code       text
+);
+alter table public.code_requests enable row level security;
+-- Aucune politique : seul le service (cle service de la fonction Edge) lit
+-- et ecrit les demandes. L'application n'y accede jamais directement.
+create index if not exists code_requests_email_idx
+  on public.code_requests (email, created_at desc);
+revoke all on table public.code_requests from public, anon, authenticated;

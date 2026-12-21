@@ -149,8 +149,14 @@ img,svg{max-width:100%}
 
 <div id="auth" class="authw" hidden><div class="card">
 <h1 id="at"></h1><p class="sub" id="ap"></p>
-<div class="svc" id="svcbox"><span class="sticker" aria-hidden="true">📲</span> <b>Service WhatsApp :</b> <a href="https://wa.me/213540630996?text=Bonjour%2C%20je%20veux%20un%20code%20d%E2%80%99inscription%20pour%20MEDLAB." target="_blank" rel="noopener">+213 540 63 09 96</a>
-<div class="sub">Pas encore de code d’inscription ? Écrivez « mois » ou « an » au service sur WhatsApp. Après le paiement, le service vous donne le code d’abonnement.</div></div>
+<div class="svc" id="svcbox"><span class="sticker" aria-hidden="true">✉️</span> <b>Pas encore de code d’inscription ?</b>
+<div class="sub">Demandez un code d’abonnement. Il arrive par e-mail après le paiement.</div>
+<form id="reqf" style="display:grid;gap:8px;margin-top:8px">
+<label>Votre e-mail<input id="rem" type="email" autocomplete="email" placeholder="nom@exemple.com"></label>
+<label>Abonnement<select id="rpl"><option value="mois">1 mois — 30 jours</option><option value="an">1 an — 365 jours</option></select></label>
+<button class="p" id="rbt" type="submit">Demander un code par e-mail</button>
+<div class="err" id="rerr"></div></form>
+<div class="sub">Paiement et questions : <a href="https://wa.me/213540630996?text=Bonjour%2C%20je%20veux%20un%20code%20d%E2%80%99inscription%20pour%20MEDLAB." target="_blank" rel="noopener">WhatsApp +213 540 63 09 96</a></div></div>
 <form id="af" style="display:grid;gap:10px">
 <label id="lln">Nom du laboratoire<input id="alab" autocomplete="organization"></label>
 <label id="lmn">Votre nom<input id="aname" autocomplete="name"></label>
@@ -219,7 +225,7 @@ img,svg{max-width:100%}
 <div class="box" style="max-width:520px;margin-bottom:12px"><div style="display:grid;gap:6px">
 <h2 style="margin:0">Abonnement</h2>
 <p class="sub" id="subline" style="margin:0">—</p>
-<p class="sub" style="margin:0">Les codes d’un mois ou d’un an viennent du service WhatsApp.</p>
+<p class="sub" style="margin:0">Les codes d’un mois ou d’un an arrivent par e-mail. Demandez-les depuis l’écran de connexion.</p>
 </div></div>
 <div class="box" id="setlab" style="max-width:520px"><div style="display:grid;gap:10px">
 <label>Nom du laboratoire<input id="sname"></label>
@@ -293,6 +299,7 @@ let ACTIVE_CODE="";
 async function loadCode(){try{const r=await fetch(SB_URL+"/rest/v1/app_codes?select=code&id=eq.1",{headers:{apikey:SB_KEY}});if(!r.ok)return;const a=await r.json();if(a[0]&&a[0].code)ACTIVE_CODE=String(a[0].code).trim().toUpperCase()}catch(e){}}
 const codeOk=c=>!!c&&(ACTIVE_CODE?c===ACTIVE_CODE:CODES.includes(c));
 const SVC_PHONE="+213540630996";
+const MAIL_URL=SB_URL+"/functions/v1/mail";
 let SUB=null,lastCodeErr=false;
 async function loadSub(){try{const{data}=await sb.rpc("my_sub");SUB=data&&data.ends_at?data:null}catch(e){SUB=null}}
 async function applyCode(c){
@@ -362,7 +369,7 @@ function showAuth(m){authMode=m;$("boot").hidden=true;$("app").hidden=true;$("au
  $("ab").textContent=lab?"Créer le laboratoire":sign?"Créer le compte":"Se connecter";
  $("swap").textContent=lab?"Se déconnecter":sign?"J’ai déjà un compte":"Créer un nouveau laboratoire";
  $("svcbox").hidden=lab;$("lcod").hidden=lab;
- $("af").reset();try{$("acode").value=localStorage.getItem("inscode")||""}catch(e){}}
+ $("af").reset();try{$("acode").value=localStorage.getItem("inscode")||"";const rm=localStorage.getItem("reqmail");if(rm&&!$("aem").value)$("aem").value=rm}catch(e){}}
 $("swap").onclick=async()=>{if(authMode==="lab"){await sb.auth.signOut();showAuth("login")}else showAuth(authMode==="login"?"signup":"login")};
 $("af").onsubmit=e=>{e.preventDefault();busy($("ab"),async()=>{$("ae").textContent="";
  const em=$("aem").value.trim(),pw=$("apw").value,lab=$("alab").value.trim(),nm=$("aname").value.trim();
@@ -387,6 +394,18 @@ $("af").onsubmit=e=>{e.preventDefault();busy($("ab"),async()=>{$("ae").textConte
  }catch(er){if(lastCodeErr){try{await sb.auth.signOut()}catch(e){}}
   $("ae").textContent=friendly(er)}})};
 $("out").onclick=async()=>{await sb.auth.signOut();me=null;LAB=null;showAuth("login")};
+$("reqf").onsubmit=e=>{e.preventDefault();busy($("rbt"),async()=>{
+ const em=$("rem").value.trim(),plan=$("rpl").value,r=$("rerr");
+ r.style.color="";
+ try{
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(em))throw new Error("Entrez un e-mail valide.");
+  const res=await fetch(MAIL_URL,{method:"POST",headers:{"content-type":"application/json",apikey:SB_KEY},body:JSON.stringify({action:"request",email:em,plan})});
+  let d={};try{d=await res.json()}catch(e){}
+  if(!res.ok||!d.ok)throw new Error(d.error||"Le service e-mail n’est pas encore activé. Écrivez au service WhatsApp "+SVC_PHONE+".");
+  $("aem").value=em;try{localStorage.setItem("reqmail",em)}catch(e){}
+  r.style.color="var(--ok)";r.textContent="Demande envoyée. Après le paiement, le code arrive à "+em+".";
+ }catch(er){r.textContent=friendly(er)}
+})};
 
 /* ---- chargement des données ---- */
 async function loadAll(){
@@ -788,7 +807,7 @@ function subText(){
  const d=new Date(SUB.ends_at),end=Date.parse(SUB.ends_at),days=Math.ceil((end-Date.now())/86400000);
  const plan=SUB.plan==="an"?"1 an":SUB.plan==="mois"?"1 mois":SUB.plan?"sur mesure":"—";
  const fin=d.toLocaleDateString("fr-FR");
- return days>0?"Abonnement "+plan+" actif jusqu’au "+fin+" ("+days+" jour"+(days>1?"s":"")+" restants).":"Abonnement expiré le "+fin+". Écrivez au service WhatsApp "+SVC_PHONE+"."}
+ return days>0?"Abonnement "+plan+" actif jusqu’au "+fin+" ("+days+" jour"+(days>1?"s":"")+" restants).":"Abonnement expiré le "+fin+". Demandez un nouveau code par e-mail à la connexion, ou écrivez au service WhatsApp "+SVC_PHONE+"."}
 function renderSet(){$("sname").value=LAB.name;$("cur").value=S.cur||"";$("se").textContent="";$("ise").textContent="";$("subline").textContent=subText();$("icod").value=ACTIVE_CODE||CODES[0];
  loadSub().then(()=>{if(tab==="t-set")$("subline").textContent=subText()});
  loadCode().then(()=>{if(tab==="t-set")$("icod").value=ACTIVE_CODE||CODES[0]})}
