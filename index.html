@@ -495,7 +495,7 @@ function enter(){$("boot").hidden=true;$("auth").hidden=true;$("app").hidden=fal
  const tabs=[["t-stock","\uD83D\uDCE6 Stock"],["t-mach","\uD83D\uDD2C Machines"]];if(can("reports"))tabs.push(["t-srep","\uD83D\uDCC4 Rapport"],["t-rep","\uD83D\uDCCA Rapports"]);if(me.role==="owner")tabs.push(["t-usr","\uD83D\uDC65 Comptes"]);tabs.push(["t-set","\u2699\uFE0F Paramètres"]);
  $("nav").innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join("");
  $("cat").innerHTML='<option value="">Toutes catégories</option>'+CATS.map(c=>`<option>${c}</option>`).join("");
- $("add").hidden=!can("add");$("csvimp").hidden=!can("add");$("pl").hidden=!can("prices");$("setlab").hidden=me.role!=="owner";$("setcodes").hidden=me.role!=="owner";
+ $("add").hidden=!can("add");$("csvimp").hidden=!can("add");$("pl").hidden=!can("prices");$("setlab").hidden=me.role!=="owner";$("setcodes").hidden=!can("prices");
  if(!tabs.some(t=>t[0]===tab))tab="t-stock";go(tab)}
 function go(t){tab=t;["t-stock","t-mach","t-srep","t-rep","t-usr","t-set"].forEach(s=>$(s).hidden=s!==t);
  [...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.t===t));render()}

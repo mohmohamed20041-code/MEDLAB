@@ -561,9 +561,10 @@ create index if not exists code_requests_email_idx
 revoke all on table public.code_requests from public, anon, authenticated;
 
 -- =====================================================================
--- Creation d'un code d'abonnement par le proprietaire (sans e-mail).
--- Parametres -> "Codes d'abonnement" -> Creer un code, puis envoyer le
--- code au client (WhatsApp ou e-mail). A coller seul dans SQL Editor.
+-- Creation d'un code d'abonnement par le proprietaire, ou par un compte
+-- qui a la permission "prices" (sans e-mail). Parametres ->
+-- "Codes d'abonnement" -> Creer un code, puis envoyer le code au client.
+-- A coller seul dans SQL Editor.
 -- =====================================================================
 
 create or replace function public.create_code(_plan text, _days int default 30, _note text default null)
@@ -576,8 +577,10 @@ declare
   _c text;
   _i int;
 begin
-  select lab_id into _lab from public.members where user_id = auth.uid() and role = 'owner';
-  if _lab is null then raise exception 'Reserve au proprietaire du laboratoire'; end if;
+  select lab_id into _lab from public.members where user_id = auth.uid();
+  if _lab is null or not public.has_perm(_lab, 'prices') then
+    raise exception 'Reserve au proprietaire ou a un compte autorise aux prix';
+  end if;
   if _p not in ('mois', 'an', 'perso') then raise exception 'Plan invalide'; end if;
   _d := case when _p = 'an' then 365 when _p = 'mois' then 30 else coalesce(_days, 0) end;
   if _d < 1 or _d > 3650 then raise exception 'Duree invalide (1 a 3650 jours)'; end if;
