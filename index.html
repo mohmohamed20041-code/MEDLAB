@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Stock du laboratoire</title>
+<style>
+:root{--bg:#f3f6f5;--card:#fff;--ink:#14302b;--mut:#5d7570;--line:#d3dfdc;--acc:#0b7a6b;--acc-ink:#fff;--ok:#1d7a46;--warn:#a86400;--bad:#b3261e;--okbg:#e3f3ea;--warnbg:#fff0d6;--badbg:#fbe3e1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1b19;--card:#172724;--ink:#e3efec;--mut:#92aaa5;--line:#2a403c;--acc:#3fc4b0;--acc-ink:#06211d;--ok:#6fd49a;--warn:#f0b45a;--bad:#ff8f86;--okbg:#17372a;--warnbg:#3a2d12;--badbg:#401a18;color-scheme:dark}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+main{width:100%;margin:0;padding:12px clamp(12px,2.5vw,32px) 40px}
+h1{font-size:22px;margin:4px 0 10px}h2{font-size:17px;margin:18px 0 8px}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+header h1{margin:0;flex:1 1 auto}
+.sub{color:var(--mut);font-size:12px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+nav button.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+input,select,button{font:inherit;color:var(--ink)}
+input,select{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0;width:100%}
+.bar input,.bar select{width:auto}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:8px 12px}
+button:disabled{opacity:.55;cursor:default}
+button.p{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+button.sm{padding:4px 9px}
+button.lnk{border:0;background:none;padding:2px 0;color:var(--acc);text-decoration:underline}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;text-align:left}
+.stat b{display:block;font-size:22px}.stat span{font-size:12px;color:var(--mut)}.stat.on{outline:2px solid var(--acc)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bar input{flex:1 1 180px}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}tr:last-child td{border-bottom:0}
+.tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}
+.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
+.qty{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.empty{padding:28px;text-align:center;color:var(--mut)}
+.alert{background:var(--warnbg);color:var(--warn);border:1px solid var(--warn);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}@media (max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
+.box b{font-size:18px}.box>div{display:flex;justify-content:space-between;gap:8px;margin-top:4px}
+.tx{fill:var(--mut);font-size:10px}.gl{stroke:var(--line)}
+.lg span{margin-right:14px;font-size:12px;color:var(--mut)}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:18px;width:min(460px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+form.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}
+label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)}label.ck input{width:auto}
+.act{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+.authw{max-width:400px;margin:8vh auto;padding:0 12px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.err{color:var(--bad);font-size:13px;min-height:18px}
+.nop .pv{display:none!important}
+.mg{margin-bottom:14px}.mg h2{margin:0 0 8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.mrow:first-of-type{border-top:0}
+.mrow .r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:50;max-width:92vw;font-size:14px}
+#scdlg{width:min(520px,96vw)}
+#scv{width:100%;max-height:60vh;background:#000;border-radius:8px;display:block}
+.scbox{position:relative}
+.scbox:after{content:"";position:absolute;left:10%;right:10%;top:50%;height:2px;background:rgba(255,60,60,.8);pointer-events:none}
+@media (max-width:640px){
+ .stats{grid-template-columns:repeat(2,1fr)}.cards{grid-template-columns:1fr}form.g2{grid-template-columns:1fr}
+ .rt{min-width:0}.rt thead{display:none}
+ .rt tr{display:block;padding:10px;border-bottom:1px solid var(--line)}
+ .rt td{display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;padding:3px 0}
+ .rt td::before{content:attr(data-l);color:var(--mut);font-size:12px;flex:none}
+ .rt td[data-l=""]::before{content:none}
+}
+</style>
+</head>
+<body>
+<div id="boot" class="authw"><p class="sub">Chargement…</p></div>
+
+<div id="auth" class="authw" hidden><div class="card">
+<h1 id="at"></h1><p class="sub" id="ap"></p>
+<form id="af" style="display:grid;gap:10px">
+<label id="lln">Nom du laboratoire<input id="alab" autocomplete="organization"></label>
+<label id="lmn">Votre nom<input id="aname" autocomplete="name"></label>
+<label id="lem">E-mail<input id="aem" type="email" autocomplete="username"></label>
+<label id="lpw">Mot de passe<input id="apw" type="password" minlength="6" autocomplete="current-password"></label>
+<label id="acl">Confirmer le mot de passe<input id="ac2" type="password" autocomplete="new-password"></label>
+<button class="p" id="ab" type="submit"></button><div class="err" id="ae"></div></form>
+<p class="sub"><button type="button" class="lnk" id="swap"></button></p>
+</div></div>
+
+<main id="app" hidden>
+<header><h1 id="labname">Stock du laboratoire</h1><span class="sub" id="who"></span><span class="sub" id="sync"></span><button id="pwb">Mot de passe</button><button id="out">Déconnexion</button></header>
+<nav id="nav"></nav>
+
+<section id="t-stock">
+<div id="alerts"></div>
+<div class="stats" id="stats"></div>
+<div class="bar"><input id="q" type="search" placeholder="Rechercher (nom, lot, code, emplacement)" aria-label="Rechercher"><select id="cat" aria-label="Catégorie"></select><select id="mach" aria-label="Machine"></select>
+<button class="p" id="scan">Scanner un code-barres</button><button class="p" id="add">Ajouter un article</button><button id="csv">Exporter CSV</button></div>
+<div class="wrap"><table class="rt"><thead id="th"></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>Aucun article.</div></div>
+</section>
+
+<section id="t-mach" hidden>
+<p class="sub">Les réactifs sont regroupés par machine, avec la quantité restante. Renseignez la machine dans la fiche de chaque article.</p>
+<div id="machwrap"></div>
+</section>
+
+<section id="t-rep" hidden>
+<div class="cards" id="cards"></div>
+<div id="chartsec">
+<h2>Par mois (année en cours)</h2><div class="box"><div id="c1" style="display:block"></div><div class="lg"><span><i style="background:var(--acc)"></i>Achats</span><span><i style="background:var(--warn)"></i>Consommation</span></div></div>
+<h2>30 derniers jours</h2><div class="box"><div id="c2" style="display:block"></div><div class="lg"><span><i style="background:var(--acc)"></i>Achats</span><span><i style="background:var(--warn)"></i>Consommation</span></div></div>
+<p class="sub" id="repnote"></p>
+</div>
+<h2>Durée d’utilisation des articles</h2>
+<p class="sub">Durée moyenne = jours écoulés entre l’entrée de stock et le moment où l’article est épuisé. Consommation par jour = sorties ÷ jours depuis la première entrée. Jours restants = quantité ÷ consommation par jour.</p>
+<div class="box" id="avgbox" style="margin-bottom:8px"></div>
+<div class="wrap"><table class="rt" style="min-width:640px"><thead><tr><th>Article</th><th>Consommation / jour</th><th>Durée moyenne</th><th>Reste</th><th>Jours restants</th></tr></thead><tbody id="urep"></tbody></table><div class="empty" id="uempty" hidden>Pas assez de mouvements.</div></div>
+<h2>Les plus utilisés et les utilisateurs (30 jours)</h2>
+<div class="wrap"><table class="rt" style="min-width:480px"><thead><tr><th>Article</th><th>Sorties</th><th class="pv">Valeur</th></tr></thead><tbody id="toprep"></tbody></table></div>
+<div class="wrap" style="margin-top:10px"><table class="rt" style="min-width:480px"><thead><tr><th>Utilisateur</th><th>Sorties</th><th class="pv">Valeur</th></tr></thead><tbody id="usrep"></tbody></table></div>
+<h2>Journal des mouvements</h2>
+<div class="bar"><select id="lp" aria-label="Période"><option value="d">Aujourd’hui</option><option value="w">Cette semaine</option><option value="m">Ce mois</option><option value="y">Cette année</option><option value="">Tout</option></select></div>
+<div class="wrap"><table class="rt"><thead><tr><th>Date et heure</th><th>Article</th><th>Type</th><th>Quantité</th><th class="pv">Valeur</th><th>Par</th></tr></thead><tbody id="lrows"></tbody></table><div class="empty" id="lempty" hidden>Aucun mouvement.</div></div>
+</section>
+
+<section id="t-usr" hidden>
+<div class="bar"><button class="p" id="uadd">Créer un compte</button></div>
+<div class="wrap"><table class="rt" style="min-width:600px"><thead><tr><th>Utilisateur</th><th>E-mail</th><th>Permissions</th><th></th></tr></thead><tbody id="urows"></tbody></table></div>
+<p class="sub">Chaque compte se connecte avec son e-mail et son mot de passe, et ne voit que les données de ce laboratoire.</p>
+</section>
+
+<section id="t-set" hidden>
+<div class="box" style="max-width:520px"><div style="display:grid;gap:10px">
+<label>Nom du laboratoire<input id="sname"></label>
+<label>Devise<input id="cur"></label>
+<div class="act" style="justify-content:flex-start"><button class="p" id="ssave">Enregistrer</button></div>
+<div class="err" id="se"></div></div></div>
+</section>
+</main>
+
+<dialog id="dlg"><form id="f" class="g2">
+<label class="f">Nom<input name="name" required maxlength="200"></label>
+<label>Catégorie<select name="cat"></select></label>
+<label>Machine<input name="machine" list="mlist" maxlength="100" placeholder="ex. BS 240 Pro"><datalist id="mlist"></datalist></label>
+<label>N° de lot<input name="lot" maxlength="100"></label>
+<label>Code-barres<span style="display:flex;gap:6px"><input name="code" autocomplete="off" maxlength="60"><button type="button" id="codescan">Scanner</button></span></label>
+<label>Quantité<input name="qty" type="number" min="0" step="any" required></label>
+<label>Unité<input name="unit" value="pcs" required maxlength="20"></label>
+<label>Seuil minimum<input name="min" type="number" min="0" step="any" value="1"></label>
+<label id="pl">Prix unitaire<input name="price" type="number" min="0" step="any" value="0"></label>
+<label>Péremption<input name="exp" type="date"></label>
+<label>Emplacement<input name="loc" maxlength="200"></label>
+<div class="err f" id="fe"></div>
+<div class="act"><button type="button" data-close>Annuler</button><button class="p">Enregistrer</button></div></form></dialog>
+
+<dialog id="mdlg"><form id="mf" class="g2"><h2 class="f" id="mt"></h2>
+<label>Type<select name="t"><option value="out">Sortie (utilisation)</option><option value="in">Entrée (réception)</option></select></label>
+<label>Quantité<input name="q" type="number" min="0" step="any" required value="1"></label>
+<label id="mpl" class="f">Prix unitaire<input name="p" type="number" min="0" step="any" value="0"></label>
+<div class="err f" id="me"></div>
+<div class="act"><button type="button" data-close>Annuler</button><button class="p">Valider</button></div></form></dialog>
+
+<dialog id="scdlg"><div style="display:grid;gap:10px"><h2 id="sct" style="margin:0">Scanner un code-barres</h2>
+<div class="scbox"><video id="scv" playsinline muted></video></div>
+<div class="err" id="sce"></div>
+<label>Ou saisir le code à la main<input id="scm" autocomplete="off"></label>
+<div class="act"><button type="button" id="scok">Valider</button><button type="button" id="scx">Fermer</button></div></div></dialog>
+
+<dialog id="udlg"><form id="uf" class="g2">
+<label class="f">Nom<input name="n" required maxlength="80"></label>
+<label class="f">E-mail<input name="em" type="email" required></label>
+<label class="f" id="upl">Mot de passe (6 caractères minimum)<input name="pw" type="password" minlength="6" autocomplete="new-password"></label>
+<div class="f" id="pcks"></div><div class="err f" id="ue"></div>
+<div class="act"><button type="button" data-close>Annuler</button><button class="p">Enregistrer</button></div></form></dialog>
+
+<dialog id="pdlg"><form id="pf" class="g2"><h2 class="f">Changer mon mot de passe</h2>
+<label class="f">Nouveau mot de passe<input name="a" type="password" minlength="6" required autocomplete="new-password"></label>
+<label class="f">Confirmer<input name="b" type="password" minlength="6" required autocomplete="new-password"></label>
+<div class="err f" id="pe"></div>
+<div class="act"><button type="button" data-close>Annuler</button><button class="p">Enregistrer</button></div></form></dialog>
+
+<div id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+const SB_URL="https://aahfpustlmdciwgtktak.supabase.co";
+const SB_KEY="sb_publishable_kcu70zW9cIffocKapnG5Nw_HQK1VL1p";
+const CATS=["Réactif","Consommable","Verrerie","Tube / prélèvement","Équipement","Autre"];
+const PERMS={prices:"Voir les prix",add:"Ajouter des articles",edit:"Modifier les articles",del:"Supprimer des articles",move:"Entrées / sorties de stock",reports:"Voir les rapports"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const ymd=t=>{const d=new Date(t);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+let sb=null,me=null,LAB=null,S={items:[],moves:[],members:[],cur:"DA"};
+let filter="",editId=null,moveRef=null,editUid=null,authMode="login",tab="t-stock",busyFlag=false;
+const notified=new Set();
+const can=p=>!!me&&(me.role==="owner"||!!(me.perms&&me.perms[p]));
+const fmt=n=>(+n||0).toLocaleString("fr-FR",{maximumFractionDigits:2})+" "+(S.cur||"");
+const f1=n=>n===null||n===undefined?"—":(Math.round(n*10)/10).toLocaleString("fr-FR");
+const anyDialog=()=>!!document.querySelector("dialog[open]");
+
+function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3200)}
+function friendly(e){const m=String((e&&e.message)||e||"");
+ if(/items_lab_code_idx|duplicate key/i.test(m))return"Ce code-barres existe déjà dans votre stock.";
+ if(/Failed to fetch|NetworkError|Load failed/i.test(m))return"Connexion impossible. Vérifiez internet.";
+ if(/Invalid login credentials/i.test(m))return"E-mail ou mot de passe incorrect.";
+ if(/Email not confirmed/i.test(m))return"Confirmez d’abord votre e-mail.";
+ if(/already registered|already been registered/i.test(m))return"Cet e-mail est déjà utilisé.";
+ if(/password should be at least|Password should/i.test(m))return"Mot de passe trop court (6 caractères minimum).";
+ if(/rate limit/i.test(m))return"Trop d’essais. Réessayez dans quelques minutes.";
+ return m||"Erreur inconnue."}
+async function pages(make,max=20){const out=[];for(let p=0;p<max;p++){const{data,error}=await make().range(p*1000,p*1000+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out}
+async function busy(btn,fn){if(busyFlag)return;busyFlag=true;if(btn)btn.disabled=true;try{await fn()}finally{busyFlag=false;if(btn)btn.disabled=false}}
+
+/* ---- connexion et création de laboratoire ---- */
+function showAuth(m){authMode=m;$("boot").hidden=true;$("app").hidden=true;$("auth").hidden=false;$("ae").textContent="";
+ const lab=m==="lab",sign=m==="signup";
+ $("at").textContent=lab?"Créer votre laboratoire":sign?"Nouveau laboratoire":"Connexion";
+ $("ap").textContent=lab?"Votre compte n’est rattaché à aucun laboratoire.":sign?"Vous serez le propriétaire. Vous pourrez ensuite créer les comptes de votre équipe.":"Entrez votre e-mail et votre mot de passe.";
+ $("lln").hidden=!(lab||sign);$("lmn").hidden=!(lab||sign);$("lem").hidden=lab;$("lpw").hidden=lab;$("acl").hidden=!sign;
+ $("ab").textContent=lab?"Créer le laboratoire":sign?"Créer le compte":"Se connecter";
+ $("swap").textContent=lab?"Se déconnecter":sign?"J’ai déjà un compte":"Créer un nouveau laboratoire";
+ $("af").reset()}
+$("swap").onclick=async()=>{if(authMode==="lab"){await sb.auth.signOut();showAuth("login")}else showAuth(authMode==="login"?"signup":"login")};
+$("af").onsubmit=e=>{e.preventDefault();busy($("ab"),async()=>{$("ae").textContent="";
+ const em=$("aem").value.trim(),pw=$("apw").value,lab=$("alab").value.trim(),nm=$("aname").value.trim();
+ try{
+  if(authMode==="login"){
+   if(!em||!pw)throw new Error("E-mail et mot de passe requis.");
+   const{error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)throw error;
+  }else if(authMode==="signup"){
+   if(!lab||!nm||!em||!pw)throw new Error("Remplissez tous les champs.");
+   if(pw!==$("ac2").value)throw new Error("Les mots de passe ne correspondent pas.");
+   const{data,error}=await sb.auth.signUp({email:em,password:pw});if(error)throw error;
+   if(!data.session){showAuth("login");$("ae").textContent="Compte créé. Confirmez votre e-mail, puis connectez-vous.";return}
+   const{error:e2}=await sb.rpc("create_lab",{_lab_name:lab,_my_name:nm});if(e2)throw e2;
+  }else{
+   if(!lab||!nm)throw new Error("Remplissez les deux champs.");
+   const{error}=await sb.rpc("create_lab",{_lab_name:lab,_my_name:nm});if(error)throw error;
+  }
+  await loadAll();
+ }catch(er){$("ae").textContent=friendly(er)}})};
+$("out").onclick=async()=>{await sb.auth.signOut();me=null;LAB=null;showAuth("login")};
+
+/* ---- chargement des données ---- */
+async function loadAll(){
+ const{data:{session}}=await sb.auth.getSession();
+ if(!session){me=null;return showAuth("login")}
+ const{data:mem,error}=await sb.from("members").select("lab_id,role,name,perms,labs(name,cur)").eq("user_id",session.user.id).maybeSingle();
+ if(error)throw error;
+ if(!mem)return showAuth("lab");
+ me={id:session.user.id,email:session.user.email,role:mem.role,name:mem.name,perms:mem.perms||{}};
+ LAB={id:mem.lab_id,name:mem.labs.name};S.cur=mem.labs.cur;
+ await refresh();enter()}
+async function refresh(){
+ const P=can("prices"),R=can("reports");
+ const[items,prices,moves,mprices,members]=await Promise.all([
+  pages(()=>sb.from("items").select("*").order("name").order("id")),
+  P?pages(()=>sb.from("item_prices").select("item_id,price").order("item_id")):[],
+  R?pages(()=>sb.from("moves").select("*").order("created_at",{ascending:false}).order("id"),5):[],
+  (P&&R)?pages(()=>sb.from("move_prices").select("move_id,price").order("move_id"),5):[],
+  me.role==="owner"?pages(()=>sb.from("members").select("*").order("created_at")):[]]);
+ const pm={};prices.forEach(p=>pm[p.item_id]=+p.price);const mp={};mprices.forEach(x=>mp[x.move_id]=+x.price);
+ S.items=items.map(i=>({id:i.id,name:i.name,cat:i.cat||"",lot:i.lot||"",code:i.code||"",qty:+i.qty,unit:i.unit,min:+i.min_qty,exp:i.exp||"",loc:i.loc||"",machine:i.machine||"",price:pm[i.id]??0}));
+ S.moves=moves.map(m=>({t:Date.parse(m.created_at),id:m.item_id,name:m.item_name,type:m.type,qty:+m.qty,price:mp[m.id]??0,by:m.by_name||""}));
+ S.members=members;
+ $("sync").textContent="Synchronisé "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+ checkLow()}
+async function pull(){if(!me||busyFlag)return;try{await refresh();if(!anyDialog())render()}catch(e){$("sync").textContent="Hors ligne"}}
+setInterval(()=>{if(!document.hidden)pull()},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
+
+/* ---- application ---- */
+function enter(){$("boot").hidden=true;$("auth").hidden=true;$("app").hidden=false;
+ $("labname").textContent=LAB.name;$("who").textContent=me.name+(me.role==="owner"?" (propriétaire)":"");
+ const tabs=[["t-stock","Stock"],["t-mach","Machines"]];if(can("reports"))tabs.push(["t-rep","Rapports"]);if(me.role==="owner")tabs.push(["t-usr","Comptes"],["t-set","Paramètres"]);
+ $("nav").innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join("");
+ $("cat").innerHTML='<option value="">Toutes catégories</option>'+CATS.map(c=>`<option>${c}</option>`).join("");
+ $("add").hidden=!can("add");$("pl").hidden=!can("prices");
+ if(!tabs.some(t=>t[0]===tab))tab="t-stock";go(tab)}
+function go(t){tab=t;["t-stock","t-mach","t-rep","t-usr","t-set"].forEach(s=>$(s).hidden=s!==t);
+ [...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.t===t));render()}
+$("nav").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.t)};
+function render(){if(!me)return;({"t-stock":renderStock,"t-mach":renderMach,"t-rep":renderRep,"t-usr":renderUsers,"t-set":renderSet})[tab]()}
+function status(i){const t=ymd(Date.now());if(i.exp&&i.exp<t)return["exp","Périmé","bad"];if(+i.qty<=0)return["out","Rupture","bad"];if(i.exp&&(new Date(i.exp)-new Date(t))/864e5<=30)return["soon","Péremption proche","warn"];if(+i.qty<=+i.min)return["low","Stock bas","warn"];return["ok","OK","ok"]}
+function lowItems(){return S.items.filter(i=>{const s=status(i)[0];return s==="low"||s==="out"})}
+function checkLow(){if(!("Notification"in window)||Notification.permission!=="granted")return;
+ lowItems().forEach(i=>{const k=i.id+":"+i.qty;if(notified.has(k))return;notified.add(k);try{new Notification("Stock bas : "+i.name,{body:"Il reste "+i.qty+" "+i.unit+" (seuil "+i.min+")"})}catch(e){}})}
+
+function renderStock(){const P=can("prices"),q=$("q").value.toLowerCase(),c=$("cat").value,mc=$("mach").value,low=lowItems();
+ const ms=[...new Set(S.items.map(i=>i.machine).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ $("mach").innerHTML='<option value="">Toutes machines</option>'+ms.map(m=>`<option ${m===mc?"selected":""}>${esc(m)}</option>`).join("");
+ $("mlist").innerHTML=ms.map(m=>`<option value="${esc(m)}">`).join("");
+ const cnt={all:S.items.length,low:low.length,soon:0,exp:0};
+ S.items.forEach(i=>{const s=status(i)[0];if(s==="soon")cnt.soon++;if(s==="exp")cnt.exp++});
+ let h="";if(low.length)h=`<div class="alert"><b>Stock bas :</b> ${low.map(i=>esc(i.name)+" ("+esc(i.qty)+" "+esc(i.unit)+")").join(", ")}</div>`;
+ if("Notification"in window&&Notification.permission==="default")h+='<button id="nbtn" style="margin-bottom:10px">Activer les notifications</button>';
+ $("alerts").innerHTML=h;
+ const defs=[["","Articles",cnt.all],["low","Stock bas / rupture",cnt.low],["soon","Péremption &lt; 30 j",cnt.soon],["exp","Périmés",cnt.exp]];
+ $("stats").innerHTML=defs.map(d=>`<button class="stat ${filter===d[0]?"on":""}" data-f="${d[0]}"><b>${d[2]}</b><span>${d[1]}</span></button>`).join("");
+ $("th").innerHTML="<tr><th>Article</th><th>Machine</th><th>Quantité</th><th>Seuil min.</th>"+(P?"<th>Prix</th>":"")+"<th>Péremption</th><th>Emplacement</th><th>État</th><th></th></tr>";
+ const list=S.items.filter(i=>{const s=status(i)[0];if(filter==="low"&&!(s==="low"||s==="out"))return false;if(filter&&filter!=="low"&&s!==filter)return false;if(c&&i.cat!==c)return false;if(mc&&i.machine!==mc)return false;return !q||[i.name,i.lot,i.loc,i.code,i.machine].join(" ").toLowerCase().includes(q)});
+ const M=can("move");
+ $("rows").innerHTML=list.map(i=>{const s=status(i);
+ return`<tr><td data-l="Article"><span><b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}</div></span></td><td data-l="Machine">${esc(i.machine)||"—"}</td>
+<td data-l="Quantité"><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span>${esc(i.qty)} ${esc(i.unit)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div></td>
+<td data-l="Seuil min.">${esc(i.min)}</td>${P?`<td data-l="Prix">${fmt(i.price)}</td>`:""}<td data-l="Péremption">${esc(i.exp)||"—"}</td><td data-l="Emplacement">${esc(i.loc)||"—"}</td><td data-l="État"><span class="tag ${s[2]}">${s[1]}</span></td>
+<td data-l="" style="white-space:nowrap">${can("edit")?`<button class="sm" data-a="edit" data-id="${esc(i.id)}">Modifier</button> `:""}${can("del")?`<button class="sm" data-a="del" data-id="${esc(i.id)}">Supprimer</button>`:""}</td></tr>`}).join("");
+ $("empty").hidden=list.length>0}
+function renderMach(){const M=can("move"),g={};
+ S.items.forEach(i=>{const k=i.machine||"Sans machine";(g[k]=g[k]||[]).push(i)});
+ const keys=Object.keys(g).sort((a,b)=>a==="Sans machine"?1:b==="Sans machine"?-1:a.localeCompare(b));
+ $("machwrap").innerHTML=keys.length?keys.map(k=>{const arr=g[k],lows=arr.filter(i=>{const s=status(i)[0];return s!=="ok"}).length;
+  return`<div class="box mg"><h2><span>${esc(k)}</span><span class="sub">${arr.length} article${arr.length>1?"s":""}${lows?" · "+lows+" à surveiller":""}</span></h2>`+arr.map(i=>{const s=status(i);
+  return`<div class="mrow"><div><b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}</div></div><div class="r"><span class="tag ${s[2]}">${s[1]}</span><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span><b>${esc(i.qty)}</b> ${esc(i.unit)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div></div></div>`}).join("")+`</div>`}).join(""):'<div class="empty">Aucun article.</div>'}
+
+$("alerts").onclick=e=>{if(e.target.id==="nbtn")Notification.requestPermission().then(()=>{checkLow();renderStock()})};
+$("stats").onclick=e=>{const b=e.target.closest("button");if(b){filter=filter===b.dataset.f?"":b.dataset.f;renderStock()}};
+$("q").oninput=renderStock;$("cat").onchange=renderStock;$("mach").onchange=renderStock;
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+
+/* ---- actions sur les articles ---- */
+function openMove(i,type,title){moveRef={id:i.id};const f=$("mf");f.reset();f.t.value=type;f.q.value=1;f.p.value=i.price||0;$("me").textContent="";
+ $("mt").textContent=title||((type==="in"?"Entrée : ":"Sortie : ")+i.name+" (reste "+i.qty+" "+i.unit+")");
+ $("mpl").hidden=!(can("prices")&&type==="in");$("mdlg").showModal()}
+$("mf").t.onchange=e=>{$("mpl").hidden=!(can("prices")&&e.target.value==="in")};
+function rowAction(e){const b=e.target.closest("button");if(!b||!b.dataset.id)return;const id=b.dataset.id,i=S.items.find(x=>x.id===id),a=b.dataset.a;if(!i)return;
+ if(a==="edit")return openItem(i);
+ if(a==="del"){if(!confirm("Supprimer « "+i.name+" » ?"))return;
+  busy(null,async()=>{try{const{data,error}=await sb.from("items").delete().eq("id",id).select("id");if(error)throw error;if(!data.length)throw new Error("Permission refusée.");await refresh();render();toast("Article supprimé")}catch(er){toast(friendly(er))}});return}
+ openMove(i,a)}
+$("rows").onclick=rowAction;$("machwrap").onclick=rowAction;
+$("mf").onsubmit=e=>{e.preventDefault();const f=e.target,q=+f.q.value,type=f.t.value;
+ if(!(q>0))return;const i=S.items.find(x=>x.id===moveRef.id);
+ busy(f.querySelector("button.p"),async()=>{try{
+  const args={_item:moveRef.id,_type:type,_qty:q};if(can("prices")&&type==="in")args._price=+f.p.value||0;
+  const{data,error}=await sb.rpc("record_move",args);if(error)throw error;
+  $("mdlg").close();await refresh();render();toast((type==="in"?"Entrée":"Sortie")+" enregistrée : reste "+data+" "+(i?i.unit:""))
+ }catch(er){$("me").textContent=friendly(er)}})};
+function openItem(i){editId=i?i.id:null;const f=$("f");f.reset();$("fe").textContent="";f.cat.innerHTML=CATS.map(c=>`<option>${c}</option>`).join("");
+ if(i)["name","cat","lot","code","qty","unit","min","price","exp","loc","machine"].forEach(k=>f[k].value=i[k]??"");$("dlg").showModal()}
+$("add").onclick=()=>openItem();
+$("f").onsubmit=e=>{e.preventDefault();const f=e.target;
+ const o={name:f.name.value.trim(),cat:f.cat.value,lot:f.lot.value.trim(),code:f.code.value.trim(),qty:+f.qty.value,unit:f.unit.value.trim()||"pcs",min:+f.min.value||0,exp:f.exp.value,loc:f.loc.value.trim(),machine:f.machine.value.trim(),price:+f.price.value||0};
+ if(!o.name)return;
+ busy(f.querySelector("button.p"),async()=>{try{
+  if(editId){
+   const row={name:o.name,cat:o.cat,lot:o.lot,code:o.code||null,qty:o.qty,unit:o.unit,min_qty:o.min,exp:o.exp||null,loc:o.loc,machine:o.machine||null};
+   const{data,error}=await sb.from("items").update(row).eq("id",editId).select("id");if(error)throw error;if(!data.length)throw new Error("Permission refusée.");
+   if(can("prices")){const{error:e2}=await sb.from("item_prices").upsert({item_id:editId,lab_id:LAB.id,price:o.price},{onConflict:"item_id"});if(e2)throw e2}
+  }else{
+   const{error}=await sb.rpc("create_item",{_name:o.name,_cat:o.cat,_lot:o.lot,_code:o.code,_qty:o.qty,_unit:o.unit,_min:o.min,_price:can("prices")?o.price:0,_exp:o.exp||null,_loc:o.loc,_machine:o.machine});if(error)throw error}
+  $("dlg").close();await refresh();render();toast("Article enregistré")
+ }catch(er){$("fe").textContent=friendly(er)}})};
+$("csv").onclick=()=>{const P=can("prices"),h=["Nom","Catégorie","Machine","Lot","Code-barres","Quantité","Unité","Seuil"].concat(P?["Prix"]:[],["Péremption","Emplacement"]);
+ const r=S.items.map(i=>[i.name,i.cat,i.machine,i.lot,i.code,i.qty,i.unit,i.min].concat(P?[i.price]:[],[i.exp,i.loc]).map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(","));
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+[h.join(",")].concat(r).join("\n")],{type:"text/csv"}));a.download="stock.csv";a.click()};
+
+/* ---- scanner code-barres ---- */
+let scStream=null,scTimer=null,scCb=null;
+async function scStart(cb,title){
+ scCb=cb;$("sct").textContent=title||"Scanner un code-barres";$("sce").textContent="";$("scm").value="";$("scdlg").showModal();
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("sce").textContent="Caméra indisponible. Saisissez le code à la main.";return}
+ try{
+  scStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+  const v=$("scv");v.srcObject=scStream;await v.play();
+  if("BarcodeDetector"in window){const det=new BarcodeDetector();
+   const loop=async()=>{if(!scStream)return;try{const r=await det.detect(v);if(r.length&&r[0].rawValue)return scDone(r[0].rawValue)}catch(e){}scTimer=setTimeout(loop,200)};loop()}
+  else $("sce").textContent="Lecture automatique non supportée par ce navigateur. Saisissez le code à la main."
+ }catch(e){$("sce").textContent="Caméra impossible : "+(e.name==="NotAllowedError"?"autorisation refusée.":e.message)}}
+function scStop(){clearTimeout(scTimer);if(scStream){scStream.getTracks().forEach(t=>t.stop());scStream=null}$("scv").srcObject=null}
+function scDone(code){const cb=scCb;scStop();$("scdlg").close();if(cb&&code)cb(String(code).trim())}
+$("scx").onclick=()=>{scStop();$("scdlg").close()};
+$("scdlg").addEventListener("close",scStop);
+$("scok").onclick=()=>{const c=$("scm").value.trim();if(c)scDone(c)};
+$("scm").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("scok").click()}};
+$("codescan").onclick=()=>scStart(c=>{$("f").code.value=c},"Scanner le code de l’article");
+$("scan").onclick=()=>scStart(c=>{
+ const i=S.items.find(x=>x.code&&x.code===c);
+ if(!i){if(can("add")){if(confirm("Code "+c+" inconnu. Créer un article avec ce code ?")){openItem();$("f").code.value=c}}else alert("Code "+c+" inconnu.");return}
+ if(!can("move")){alert(i.name+" : "+i.qty+" "+i.unit);return}
+ openMove(i,"out","Utiliser : "+i.name+" (reste "+i.qty+" "+i.unit+")")},"Scanner un réactif");
+
+/* ---- rapports ---- */
+function sum(pre,type){return S.moves.filter(m=>m.type===type&&ymd(m.t).startsWith(pre)).reduce((a,m)=>a+m.qty*m.price,0)}
+function short(v){return v>=1000?(v/1000).toFixed(1)+"k":String(Math.round(v))}
+function chart(id,labels,series,type){const W=600,H=190,p=30,mx=Math.max(1,...series.flatMap(s=>s.v)),n=labels.length,bw=(W-p*2)/n;let g="";
+ for(let k=0;k<=3;k++){const y=H-p-(H-p*2)*k/3;g+=`<line x1="${p}" x2="${W-p}" y1="${y}" y2="${y}" class="gl"/><text x="${p-4}" y="${y+3}" text-anchor="end" class="tx">${short(mx*k/3)}</text>`}
+ labels.forEach((l,i)=>{if(n<=12||i%5===0)g+=`<text x="${p+bw*i+bw/2}" y="${H-12}" text-anchor="middle" class="tx">${l}</text>`});
+ series.forEach((s,si)=>{if(type==="bar"){const w=bw*.8/series.length;s.v.forEach((v,i)=>{const h=(H-p*2)*v/mx;g+=`<rect x="${p+bw*i+bw*.1+w*si}" y="${H-p-h}" width="${w}" height="${h}" style="fill:${s.c}"/>`})}
+ else g+=`<polyline points="${s.v.map((v,i)=>(p+bw*i+bw/2)+","+(H-p-(H-p*2)*v/mx)).join(" ")}" style="fill:none;stroke:${s.c};stroke-width:2"/>`});
+ $(id).innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">${g}</svg>`}
+function renderRep(){const P=can("prices"),td=ymd(Date.now()),y=td.slice(0,4);
+ $("t-rep").classList.toggle("nop",!P);$("chartsec").hidden=!P;
+ const wk=(()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-d.getDay());return d.getTime()})();
+ const tot=(f,type)=>S.moves.filter(m=>m.type===type&&f(m.t)).reduce((a,m)=>a+m.qty*m.price,0);
+ const nb=(f,type)=>S.moves.filter(m=>m.type===type&&f(m.t)).length;
+ $("cards").innerHTML=[["Aujourd’hui",t=>ymd(t)===td],["Cette semaine",t=>t>=wk],["Ce mois",t=>ymd(t).startsWith(td.slice(0,7))],["Cette année",t=>ymd(t).startsWith(y)]].map(c=>`<div class="box"><b>${c[0]}</b><div><span>Entrées (${nb(c[1],"in")})</span><span class="pv">${fmt(tot(c[1],"in"))}</span></div><div><span>Sorties (${nb(c[1],"out")})</span><span class="pv">${fmt(tot(c[1],"out"))}</span></div></div>`).join("");
+ renderLog();renderUsage();
+ if(!P)return;
+ const ms=[...Array(12)].map((_,i)=>y+"-"+pad(i+1));
+ chart("c1",ms.map((_,i)=>i+1),[{v:ms.map(m=>sum(m,"in")),c:"var(--acc)"},{v:ms.map(m=>sum(m,"out")),c:"var(--warn)"}],"bar");
+ const ds=[...Array(30)].map((_,i)=>ymd(Date.now()-(29-i)*864e5));
+ chart("c2",ds.map(d=>d.slice(8)),[{v:ds.map(d=>sum(d,"in")),c:"var(--acc)"},{v:ds.map(d=>sum(d,"out")),c:"var(--warn)"}],"line");
+ $("repnote").textContent="Achats = entrées de stock × prix. Consommation = sorties de stock × prix. La semaine commence le dimanche."}
+
+function renderUsage(){
+ const DAY=864e5,now=Date.now(),by={};
+ S.moves.filter(m=>m.id).slice().sort((a,b)=>a.t-b.t).forEach(m=>{(by[m.id]=by[m.id]||[]).push(m)});
+ const rows=[],lives=[];
+ S.items.forEach(it=>{
+  const ms=by[it.id]||[];if(!ms.length)return;
+  const first=ms[0].t,days=Math.max(1,(now-first)/DAY);
+  const out=ms.filter(m=>m.type==="out").reduce((a,m)=>a+m.qty,0);
+  const rate=out/days;
+  let bal=0,start=null;const cyc=[];
+  ms.forEach(m=>{
+   if(m.type==="in"){if(start===null)start=m.t;bal+=m.qty}
+   else{bal-=m.qty;if(bal<=0&&start!==null){cyc.push((m.t-start)/DAY);start=null;bal=0}}});
+  const avg=cyc.length?cyc.reduce((a,b)=>a+b,0)/cyc.length:null;
+  if(avg!==null)lives.push(avg);
+  const left=rate>0?(+it.qty||0)/rate:null;
+  rows.push({name:it.name,unit:it.unit,rate,avg,qty:+it.qty||0,left})});
+ rows.sort((a,b)=>(a.left??1e9)-(b.left??1e9));
+ $("avgbox").innerHTML=`<b>${lives.length?f1(lives.reduce((a,b)=>a+b,0)/lives.length)+" jours":"—"}</b><div><span>Durée moyenne d’utilisation d’un article (articles épuisés au moins une fois : ${lives.length})</span></div>`;
+ $("urep").innerHTML=rows.map(r=>`<tr><td data-l="Article"><b>${esc(r.name)}</b></td><td data-l="Consommation / jour">${f1(r.rate)} ${esc(r.unit)}</td><td data-l="Durée moyenne">${r.avg===null?"—":f1(r.avg)+" j"}</td><td data-l="Reste">${f1(r.qty)} ${esc(r.unit)}</td><td data-l="Jours restants">${r.left===null?"—":`<span class="tag ${r.left<=7?"bad":r.left<=30?"warn":"ok"}">${f1(r.left)} j</span>`}</td></tr>`).join("");
+ $("uempty").hidden=rows.length>0;
+ const lim=now-30*DAY,top={},usr={};
+ S.moves.filter(m=>m.type==="out"&&m.t>=lim).forEach(m=>{
+  const a=top[m.name]=top[m.name]||{q:0,v:0};a.q+=m.qty;a.v+=m.qty*m.price;
+  const b=usr[m.by]=usr[m.by]||{q:0,v:0};b.q+=m.qty;b.v+=m.qty*m.price});
+ const tr=o=>Object.entries(o).sort((a,b)=>b[1].q-a[1].q).slice(0,10).map(([k,v])=>`<tr><td data-l="Nom">${esc(k)}</td><td data-l="Sorties">${f1(v.q)}</td><td data-l="Valeur" class="pv">${fmt(v.v)}</td></tr>`).join("")||'<tr><td colspan="3" class="sub">Aucune sortie.</td></tr>';
+ $("toprep").innerHTML=tr(top);$("usrep").innerHTML=tr(usr)}
+function renderLog(){const p=$("lp").value,td=ymd(Date.now()),d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-d.getDay());const wk=d.getTime();
+ const f=t=>p==="d"?ymd(t)===td:p==="w"?t>=wk:p==="m"?ymd(t).startsWith(td.slice(0,7)):p==="y"?ymd(t).startsWith(td.slice(0,4)):true;
+ const list=S.moves.filter(m=>f(m.t)).sort((a,b)=>b.t-a.t).slice(0,300);
+ $("lrows").innerHTML=list.map(m=>{const x=new Date(m.t);
+ return`<tr><td data-l="Date">${x.toLocaleDateString("fr-FR")} ${x.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</td><td data-l="Article">${esc(m.name)}</td><td data-l="Type"><span class="tag ${m.type==="in"?"ok":"warn"}">${m.type==="in"?"Entrée":"Sortie"}</span></td><td data-l="Quantité">${esc(m.qty)}</td><td data-l="Valeur" class="pv">${fmt(m.qty*m.price)}</td><td data-l="Par">${esc(m.by)}</td></tr>`}).join("");
+ $("lempty").hidden=list.length>0}
+$("lp").onchange=renderLog;
+
+/* ---- comptes de l'équipe (propriétaire) ---- */
+function renderUsers(){$("urows").innerHTML=S.members.map(u=>`<tr><td data-l="Utilisateur"><span><b>${esc(u.name)}</b><div class="sub">${u.role==="owner"?"Propriétaire":"Utilisateur"}</div></span></td><td data-l="E-mail">${esc(u.email)}</td>
+<td data-l="Permissions" class="sub">${u.role==="owner"?"Toutes":Object.keys(PERMS).filter(k=>u.perms&&u.perms[k]).map(k=>PERMS[k]).join(", ")||"Consultation seule"}</td>
+<td data-l="" style="white-space:nowrap">${u.role==="owner"?"":`<button class="sm" data-a="e" data-id="${esc(u.user_id)}">Modifier</button> <button class="sm" data-a="d" data-id="${esc(u.user_id)}">Retirer</button>`}</td></tr>`).join("")}
+function openUser(u){editUid=u?u.user_id:null;const f=$("uf");f.reset();$("ue").textContent="";
+ f.n.value=u?u.name:"";f.em.value=u?u.email||"":"";f.em.disabled=!!u;$("upl").hidden=!!u;f.pw.required=!u;
+ $("pcks").innerHTML=Object.keys(PERMS).map(k=>`<label class="ck"><input type="checkbox" name="p_${k}" ${u&&u.perms&&u.perms[k]?"checked":""}>${PERMS[k]}</label>`).join("");$("udlg").showModal()}
+$("uadd").onclick=()=>openUser();
+$("urows").onclick=e=>{const b=e.target.closest("button");if(!b)return;const id=b.dataset.id;
+ if(b.dataset.a==="e")return openUser(S.members.find(x=>x.user_id===id));
+ if(!confirm("Retirer ce compte du laboratoire ?"))return;
+ busy(null,async()=>{try{const{error}=await sb.rpc("remove_member",{_user:id});if(error)throw error;await refresh();render();toast("Compte retiré")}catch(er){toast(friendly(er))}})};
+$("uf").onsubmit=e=>{e.preventDefault();const f=e.target,n=f.n.value.trim(),em=f.em.value.trim(),pw=f.pw.value;
+ const perms={};Object.keys(PERMS).forEach(k=>perms[k]=f["p_"+k].checked);
+ busy(f.querySelector("button.p"),async()=>{try{
+  let msg="Compte enregistré";
+  if(editUid){const{error}=await sb.rpc("update_member",{_user:editUid,_name:n,_perms:perms});if(error)throw error}
+  else{
+   if(pw.length<6)throw new Error("Mot de passe trop court (6 caractères minimum).");
+   const tmp=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"sb-tmp-"+Date.now()}});
+   const{data,error}=await tmp.auth.signUp({email:em,password:pw});if(error)throw error;
+   if(!data.user)throw new Error("Création impossible.");
+   const{error:e2}=await sb.rpc("add_member",{_user:data.user.id,_name:n,_perms:perms});
+   if(e2)throw new Error(e2.message==="Compte introuvable"?"Compte introuvable ou e-mail déjà utilisé.":e2.message);
+   if(!data.session)msg="Compte créé. L’e-mail doit être confirmé avant la première connexion."}
+  $("udlg").close();await refresh();render();toast(msg)
+ }catch(er){$("ue").textContent=friendly(er)}})};
+
+/* ---- paramètres et mot de passe ---- */
+function renderSet(){$("sname").value=LAB.name;$("cur").value=S.cur||"";$("se").textContent=""}
+$("ssave").onclick=()=>busy($("ssave"),async()=>{try{
+ const name=$("sname").value.trim(),cur=$("cur").value.trim();if(!name)throw new Error("Nom requis.");
+ const{data,error}=await sb.from("labs").update({name,cur:cur||"DA"}).eq("id",LAB.id).select("id");if(error)throw error;if(!data.length)throw new Error("Permission refusée.");
+ LAB.name=name;S.cur=cur||"DA";$("labname").textContent=name;$("se").textContent="";toast("Enregistré")
+}catch(er){$("se").textContent=friendly(er)}});
+$("pwb").onclick=()=>{$("pf").reset();$("pe").textContent="";$("pdlg").showModal()};
+$("pf").onsubmit=e=>{e.preventDefault();const f=e.target;
+ if(f.a.value!==f.b.value){$("pe").textContent="Les mots de passe ne correspondent pas.";return}
+ busy(f.querySelector("button.p"),async()=>{try{const{error}=await sb.auth.updateUser({password:f.a.value});if(error)throw error;$("pdlg").close();toast("Mot de passe changé")}catch(er){$("pe").textContent=friendly(er)}})};
+
+/* ---- démarrage ---- */
+(async()=>{
+ if(typeof supabase==="undefined"||!supabase.createClient){$("boot").innerHTML='<p class="err">Impossible de charger la bibliothèque. Vérifiez la connexion internet, puis rechargez la page.</p>';return}
+ sb=supabase.createClient(SB_URL,SB_KEY);
+ sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&me){me=null;LAB=null;showAuth("login")}});
+ try{await loadAll()}catch(e){$("auth").hidden=true;$("app").hidden=true;$("boot").hidden=false;$("boot").innerHTML='<p class="err">'+esc(friendly(e))+'</p><button onclick="location.reload()">Réessayer</button>'}
+})();
+</script>
+</body>
+</html>
