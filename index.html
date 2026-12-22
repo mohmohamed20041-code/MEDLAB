@@ -30,9 +30,18 @@ button.p{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font
 button.sm{padding:4px 9px}
 button.lnk{border:0;background:none;padding:2px 0;color:var(--acc);text-decoration:underline}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;text-align:left}
-.stat b{display:block;font-size:22px}.stat span{font-size:12px;color:var(--mut)}.stat.on{outline:2px solid var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 15px;cursor:pointer;text-align:left;box-shadow:var(--shadow);min-width:0}
+.stat b{display:block;font-size:24px;line-height:1.15}.stat span{font-size:12px;color:var(--mut)}.stat.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--glow)}
+.phead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.phead h2{margin:0;font-size:15.5px}
+.panel .bar{margin-bottom:10px}
+.panel .bar:last-of-type{margin-bottom:0}
+.sact{border-top:1px solid var(--line);padding-top:10px}
+.sact .sp{flex:1 1 auto}
+.panel .wrap{border:0;box-shadow:none;background:none}
+#t-stock td[data-l="Machine"],#t-stock td[data-l="Quantité"],#t-stock td[data-l="Prix"],#t-stock td[data-l="Péremption"],#t-stock td[data-l="État"],#t-stock th{white-space:nowrap}
+#t-stock td[data-l=""]{white-space:nowrap}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bar input{flex:1 1 180px}
 .wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
 table{border-collapse:collapse;width:100%;min-width:760px}
@@ -307,9 +316,12 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 <section id="t-stock">
 <div id="alerts"></div>
 <div class="stats" id="stats"></div>
-<div class="bar"><input id="q" type="search" placeholder="Rechercher (nom, lot, code, emplacement)" aria-label="Rechercher"><select id="cat" aria-label="Catégorie"></select><select id="mach" aria-label="Machine"></select>
-<button class="p" id="scan">Scanner un code-barres</button><button id="photoscan">Scanner une photo</button><button class="p" id="add">Ajouter un article</button><button id="bcprint">🏷️ Imprimer les codes-barres</button><button id="csv">Exporter CSV</button><button id="csvimp">Importer CSV</button><input id="csvfile" type="file" accept=".csv,text/csv" hidden></div>
+<div class="panel">
+<div class="phead"><h2>Articles du stock</h2><span class="sub" id="stockmeta"></span></div>
+<div class="bar sbar"><input id="q" type="search" placeholder="Rechercher (nom, lot, code, emplacement)" aria-label="Rechercher"><select id="cat" aria-label="Catégorie"></select><select id="mach" aria-label="Machine"></select></div>
+<div class="bar sact"><button class="p" id="add">Ajouter un article</button><button class="p" id="scan">Scanner un code-barres</button><button id="photoscan">Scanner une photo</button><button id="bcprint">🏷️ Imprimer les codes-barres</button><span class="sp"></span><button id="csv">Exporter CSV</button><button id="csvimp">Importer CSV</button><input id="csvfile" type="file" accept=".csv,text/csv" hidden></div>
 <div class="wrap"><table class="rt"><thead id="th"></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>Aucun article. Importez un CSV pour commencer.</div></div>
+</div>
 </section>
 
 <section id="t-mach" hidden>
@@ -690,14 +702,14 @@ function renderStock(){const P=can("prices"),q=$("q").value.toLowerCase(),c=$("c
  $("alerts").innerHTML=h;
  const defs=[["","Articles",cnt.all],["low","Stock bas / rupture",cnt.low],["soon","Péremption &lt; 30 j",cnt.soon],["exp","Périmés",cnt.exp]];
  $("stats").innerHTML=defs.map(d=>`<button class="stat ${filter===d[0]?"on":""}" data-f="${d[0]}"><b>${d[2]}</b><span>${d[1]}</span></button>`).join("");
- $("th").innerHTML="<tr><th>Article</th><th>Machine</th><th>Quantité</th><th>Seuil min.</th>"+(P?"<th>Prix</th>":"")+"<th>Péremption</th><th>Emplacement</th><th>État</th><th></th></tr>";
+ $("th").innerHTML="<tr><th>Article</th><th>Machine</th><th>Quantité</th>"+(P?"<th>Prix</th>":"")+"<th>Péremption</th><th>État</th><th></th></tr>";
  const list=S.items.filter(i=>{const s=status(i)[0];if(filter==="low"&&!(s==="low"||s==="out"))return false;if(filter&&filter!=="low"&&s!==filter)return false;if(c&&i.cat!==c)return false;if(mc&&i.machine!==mc)return false;return !q||[i.name,i.lot,i.loc,i.code,i.machine].join(" ").toLowerCase().includes(q)});
  lastList=list;
+ $("stockmeta").textContent=list.length+" article"+(list.length>1?"s":"")+" affiché"+(list.length>1?"s":"")+(filter||q||c||mc?" (filtré)":"");
  const M=can("move");
  $("rows").innerHTML=list.map(i=>{const s=status(i);
- return`<tr><td data-l="Article"><span><b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}</div></span></td><td data-l="Machine">${esc(i.machine)||"—"}</td>
-<td data-l="Quantité"><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span>${esc(i.qty)} ${esc(i.unit)}${rgSub(i)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div></td>
-<td data-l="Seuil min.">${esc(i.min)}</td>${P?`<td data-l="Prix">${fmt(i.price)}</td>`:""}<td data-l="Péremption">${esc(i.exp)||"—"}</td><td data-l="Emplacement">${esc(i.loc)||"—"}</td><td data-l="État"><span class="tag ${s[2]}">${s[1]}</span></td>
+ return`<tr><td data-l="Article"><span><b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}${i.loc?" · "+esc(i.loc):""}</div></span></td><td data-l="Machine">${esc(i.machine)||"—"}</td>
+<td data-l="Quantité"><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span>${esc(i.qty)} ${esc(i.unit)}${rgSub(i)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div><div class="sub">Seuil ${esc(i.min)}</div></td>${P?`<td data-l="Prix">${fmt(i.price)}</td>`:""}<td data-l="Péremption">${esc(i.exp)||"—"}</td><td data-l="État"><span class="tag ${s[2]}">${s[1]}</span></td>
 <td data-l="" style="white-space:nowrap">${M&&hasRg(i)?`<button class="sm" data-a="rg" data-id="${esc(i.id)}" title="Utiliser R1 / R2" aria-label="Utiliser R1 ou R2">🧪</button> `:""}<button class="sm" data-a="inv" data-id="${esc(i.id)}" title="Voir ou ajouter la facture" aria-label="Voir la facture">🧾 Facture</button> ${i.code?`<button class="sm" data-a="bc" data-id="${esc(i.id)}" title="Imprimer le code-barres" aria-label="Imprimer le code-barres">🏷️</button> `:""}${can("edit")?`<button class="sm" data-a="edit" data-id="${esc(i.id)}">Modifier</button> `:""}${can("del")?`<button class="sm" data-a="del" data-id="${esc(i.id)}">Supprimer</button>`:""}</td></tr>`}).join("");
  $("empty").hidden=list.length>0}
 function renderMach(){const M=can("move"),g={};
