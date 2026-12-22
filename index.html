@@ -130,13 +130,18 @@ img,svg{max-width:100%}
 #repsum{margin:10px 0 4px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 @media print{
  @page{margin:12mm}
- body{background:#fff!important;color:#000!important}
+ body{background:#fff!important;color:#000!important;padding:0!important}
+ body:not(.pl) main#app{display:block!important;min-height:0!important;padding:0!important}
+ .main{display:block!important;min-height:0!important}
+ body.pl main#app{display:none!important}
+ .content{padding:0!important}
  header,nav,#side,#t-home,#t-stock,#t-mach,#t-req,#t-rep,#t-usr,#t-set,#toast,#boot,#auth,.repctl{display:none!important}
  #t-srep{display:block!important}
  body.req #t-srep{display:none!important}
  body.req #t-req{display:block!important}
  #t-req input{border:0!important;background:none!important;padding:0!important;box-shadow:none!important;width:auto!important}
  #t-req button,#t-req .reqhint{display:none!important}
+ #t-req input{color:#000!important}
  #t-srep h2{color:#000;border-bottom:1px solid #999;padding-bottom:3px}
  .wrap,.box{box-shadow:none!important;border:1px solid #999!important;border-radius:0!important;background:#fff!important;color:#000!important}
  .cards{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))!important}
@@ -149,6 +154,8 @@ img,svg{max-width:100%}
  body.req #t-req th:nth-child(2),body.req #t-req td:nth-child(2),body.req #t-req th:nth-child(3),body.req #t-req td:nth-child(3),body.req #t-req th:nth-child(4),body.req #t-req td:nth-child(4),body.req #t-req th:nth-child(5),body.req #t-req td:nth-child(5),body.req #t-req th:nth-child(8),body.req #t-req td:nth-child(8){display:none!important}
  body.req #t-req th,body.req #t-req td{font-size:12px}
  body.req #t-req input[data-reqnote]{width:100%!important;min-width:0!important}
+ body.req #t-req th:nth-child(1),body.req #t-req td:nth-child(1){width:46%!important}
+ body.req #t-req th:nth-child(6),body.req #t-req td:nth-child(6){width:9em!important}
  body.req #t-req .rqfull{display:none!important}
  body.req #t-req .rqshort{display:inline!important}
  .tag{background:transparent!important;color:#000!important;padding:0;font-weight:700}
