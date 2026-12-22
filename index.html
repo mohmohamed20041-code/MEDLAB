@@ -201,6 +201,19 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 .tb-title h1{font-size:17px;margin:0;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tb-title .sub{display:block;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tbsearch{flex:1 1 140px;max-width:320px;min-width:90px}
+.bellw{position:relative;flex:none}
+.bellb{position:relative;padding:6px 9px!important;font-size:15px!important;line-height:1}
+.bdg{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:10px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px;border:2px solid var(--card);line-height:1}
+.bellpop{position:absolute;right:0;top:calc(100% + 8px);width:min(330px,86vw);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:10px;z-index:40;max-height:70vh;overflow:auto}
+.bp-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:2px 4px 8px;border-bottom:1px solid var(--line)}
+.bp-list{display:flex;flex-direction:column}
+.bp-row{display:flex;gap:9px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);border-radius:8px;text-align:left;background:none;border-left:0;border-right:0;border-top:0;box-shadow:none;width:100%}
+.bp-row:last-child{border-bottom:0}
+.bp-row:hover{background:var(--bg);border-color:var(--line)}
+.bp-row .ico{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:13px;flex:none;background:var(--bg)}
+.bp-row .t{flex:1 1 auto;min-width:0;font-size:13px;color:var(--ink)}
+.bp-row .t div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bp-row .t .sub{display:block}
 .tbsearch input{width:100%;border-radius:20px;background:var(--bg);padding:7px 12px}
 .content{padding:16px clamp(12px,2.5vw,26px) 40px;min-width:0}
 /* ---- apercu (tableau de bord) ---- */
@@ -285,6 +298,15 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 <div class="tb-title"><h1 id="pgn">Aperçu</h1><span class="sub" id="who"></span></div>
 <div class="tbsearch"><input id="gq" type="search" placeholder="Rechercher un article, un lot, un code…" aria-label="Rechercher dans le stock"></div>
 <span class="sub" id="sync"></span>
+<div class="bellw">
+<button id="bell" class="bellb" aria-label="Alertes" aria-haspopup="true" aria-expanded="false" title="Alertes">🔔<span class="bdg" id="belln" hidden>0</span></button>
+<div class="bellpop" id="bellpop" hidden>
+<div class="bp-head"><b>Alertes</b><span class="sub" id="bellmeta"></span></div>
+<div class="bp-list" id="belllist"></div>
+<div class="empty" id="belempty" hidden>Aucune alerte. Tout va bien.</div>
+<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:8px"><button class="minilink" id="bellcount">Activer les notifications</button><button class="minilink" id="bellgo">Voir le stock →</button></div>
+</div>
+</div>
 <button class="thb" title="Thème"></button><button id="pwb">Mot de passe</button><button id="out">Déconnexion</button>
 </header>
 <div class="content">
@@ -646,9 +668,36 @@ function go(t){tab=t;["t-home","t-stock","t-mach","t-req","t-srep","t-rep","t-us
  const b=$("nav").querySelector("button[data-t=\""+t+"\"]");if($("pgn"))$("pgn").textContent=b?(b.lastElementChild.textContent||""):"Aperçu";
  render();window.scrollTo(0,0)}
 $("nav").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.t)};
-function render(){if(!me)return;({"t-home":renderHome,"t-stock":renderStock,"t-mach":renderMach,"t-req":renderReq,"t-srep":renderSrep,"t-rep":renderRep,"t-usr":renderUsers,"t-set":renderSet})[tab]()}
+function render(){if(!me)return;renderBell();({"t-home":renderHome,"t-stock":renderStock,"t-mach":renderMach,"t-req":renderReq,"t-srep":renderSrep,"t-rep":renderRep,"t-usr":renderUsers,"t-set":renderSet})[tab]()}
 function status(i){const t=ymd(Date.now()),empty=+i.qty<=0&&!i.r1&&!i.r2;if(i.exp&&i.exp<t)return["exp","Périmé","bad"];if(empty)return["out","Rupture","bad"];if(i.exp&&(new Date(i.exp)-new Date(t))/864e5<=30)return["soon","Péremption proche","warn"];if(+i.qty<=+i.min&&!i.r1&&!i.r2)return["low","Stock bas","warn"];return["ok","OK","ok"]}
 function lowItems(){return S.items.filter(i=>{const s=status(i)[0];return s==="low"||s==="out"})}
+/* ---- cloche d’alertes (barre du haut) ---- */
+function bellAlerts(){
+ const order={exp:0,out:1,low:2,soon:3};
+ return S.items.map(i=>({i,s:status(i)})).filter(x=>x.s[0]!=="ok").sort((a,b)=>(order[a.s[0]]-order[b.s[0]])||a.i.name.localeCompare(b.i.name))}
+function renderBell(){
+ const list=bellAlerts(),n=list.length,bn=$("belln");
+ if(!bn)return;
+ bn.hidden=n===0;bn.textContent=n>99?"99+":n;
+ $("bell").title=n?n+" alerte"+(n>1?"s":""):"Aucune alerte";
+ $("bellmeta").textContent=n?n+" article"+(n>1?"s":""):"";
+ const ic={exp:"⛔",out:"🚨",low:"⚠️",soon:"⏳"};
+ $("belllist").innerHTML=list.slice(0,12).map(({i,s})=>`<button class="bp-row" data-id="${esc(i.id)}" data-f="${s[0]==="exp"?"exp":s[0]==="soon"?"soon":"low"}"><span class="ico" aria-hidden="true">${ic[s[0]]}</span><span class="t"><div><b>${esc(i.name)}</b></div><span class="sub">Reste ${esc(i.qty)} ${esc(i.unit)} · ${s[1]}</span></span></button>`).join("")+(n>12?`<div class="sub" style="padding:8px 4px 0">+ ${n-12} autre${n-12>1?"s":""} article${n-12>1?"s":""}</div>`:"");
+ $("belempty").hidden=n>0;
+ $("bellcount").hidden=!("Notification"in window)||Notification.permission!=="default";
+}
+function bellOpen(on){const p=$("bellpop");p.hidden=!on;p.removeAttribute("style");
+ if(on&&window.innerWidth<=640){const r=$("bell").getBoundingClientRect();p.style.position="fixed";p.style.top=Math.round(r.bottom+6)+"px";p.style.left="8px";p.style.right="8px";p.style.width="auto";p.style.maxHeight="calc(100vh - "+Math.round(r.bottom+20)+"px)"}
+ $("bell").setAttribute("aria-expanded",on?"true":"false")}
+$("bell").onclick=e=>{e.stopPropagation();bellOpen($("bellpop").hidden)};
+$("bellpop").onclick=e=>{
+ const b=e.target.closest(".bp-row");
+ if(b){filter=b.dataset.f;bellOpen(false);go("t-stock");return}
+ if(e.target.id==="bellgo"){filter="";bellOpen(false);go("t-stock");return}
+ if(e.target.id==="bellcount"){Notification.requestPermission().then(()=>{checkLow();renderBell()})}
+};
+document.addEventListener("click",e=>{if(!e.target.closest(".bellw"))bellOpen(false)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")bellOpen(false)});
 function checkLow(){if(!("Notification"in window)||Notification.permission!=="granted")return;
  lowItems().forEach(i=>{const k=i.id+":"+i.qty;if(notified.has(k))return;notified.add(k);try{new Notification("Stock bas : "+i.name,{body:"Il reste "+i.qty+" "+i.unit+" (seuil "+i.min+")"})}catch(e){}})}
 
