@@ -661,14 +661,15 @@ $("mf").onsubmit=e=>{e.preventDefault();const f=e.target,q=+f.q.value,type=f.t.v
   $("mdlg").close();await refresh();render();toast((type==="in"?"Entrée":"Sortie")+" enregistrée : reste "+data+" "+(i?i.unit:""))
  }catch(er){$("me").textContent=friendly(er)}})};
 /* code-barres suggere : MED + numero libre */
-function suggestCode(){
+function suggestCode(avoid){
  const used=new Set(S.items.map(i=>String(i.code||"").trim()).filter(Boolean));
+ if(avoid)used.add(String(avoid).trim());
  let n=1000;
  used.forEach(c=>{const m=String(c).match(/^MED(\d{3,})$/i);if(m)n=Math.max(n,+m[1])});
  for(let k=n+1;k<n+9000;k++){const c="MED"+String(k).padStart(4,"0");if(!used.has(c))return c}
  return "MED"+String(Date.now()).slice(-6);
 }
-$("codesug").onclick=()=>{const f=$("f");f.code.value=suggestCode();f.code.focus()};
+$("codesug").onclick=()=>{const f=$("f");f.code.value=suggestCode(f.code.value);f.code.focus()};
 function openItem(i){editId=i?i.id:null;const f=$("f");f.reset();$("fe").textContent="";f.cat.innerHTML=CATS.map(c=>`<option>${c}</option>`).join("");
  $("codelist").innerHTML=S.items.filter(x=>x.code).slice(0,300).map(x=>`<option value="${esc(x.code)}">${esc(x.name)}</option>`).join("");
  if(i)["name","cat","lot","code","qty","unit","min","price","exp","loc","machine"].forEach(k=>f[k].value=i[k]??"");
