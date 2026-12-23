@@ -460,14 +460,15 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 <label>R2 restant<input name="r2" type="number" min="0" step="any" value="0"></label>
 </div>
 <p class="sub" style="margin:4px 0 0">Exemple : 4 R1 et 2 R2 par boîte. La quantité compte les boîtes fermées. À la réception d’une boîte, les R1/R2 sont ajoutés par « Ouvrir une boîte ».</p></div>
-<div class="f" id="oprow"><span>Boîte ouverte : stabilité et contrôle (facultatif)</span>
+<div class="f" id="oprow"><span>Pack ouvert : contenu, stabilité et contrôle (facultatif)</span>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:4px">
-<label>Boîte ouverte le<input name="opened" type="date"></label>
+<label>Contenu du pack ouvert<input name="openq" type="number" min="0" step="any" value="0"></label>
+<label>Ouvert le<input name="opened" type="date"></label>
 <label>Stabilité après ouverture (jours)<input name="stab" type="number" min="0" max="365" step="1" value="0"></label>
 <label>Dernier lot QC / calibration<input name="qclot" maxlength="60" placeholder="ex. QC-2026-18"></label>
 <label>Date du QC<input name="qcdate" type="date"></label>
 </div>
-<p class="sub" style="margin:4px 0 0">Le stock fermé reste la quantité principale. La boîte ouverte et son contenu sont comptés à part. La limite d’usage d’une boîte ouverte = date d’ouverture + stabilité. Le dernier lot QC / calibration sert de référence pour le contrôle.</p></div>
+<p class="sub" style="margin:4px 0 0">La quantité scellée reste la quantité principale. Le pack ouvert et son contenu sont comptés à part. La limite d’usage d’un pack ouvert = date d’ouverture + stabilité. Le dernier lot QC / calibration sert de référence pour le contrôle.</p></div>
 <div class="f" id="invrow"><span>Photo de la facture (facultatif)</span><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px"><button type="button" id="invpick">Choisir une photo</button><button type="button" id="invclear" hidden>Retirer la photo</button><span class="sub" id="invname"></span></div><img id="invprev" alt="Aperçu de la facture" hidden><p class="sub" style="margin:4px 0 0">Gardez la photo du bon de livraison ou de la facture. Si un produit pose un problème, ouvrez la fiche et regardez la facture.</p><input id="invfile" type="file" accept="image/*" hidden></div>
 <div class="err f" id="fe"></div>
 <div class="act"><button type="button" data-close>Annuler</button><button class="p">Enregistrer</button></div></form></dialog>
@@ -479,8 +480,9 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 <div class="err f" id="me"></div>
 <div class="act"><button type="button" data-close>Annuler</button><button class="p">Valider</button></div></form></dialog>
 
-<dialog id="rdlg"><div style="display:grid;gap:10px"><h2 id="rdt" style="margin:0">Réactif</h2>
-<p style="margin:0" id="rdinfo"></p>
+<dialog id="rdlg"><div style="display:grid;gap:10px"><h2 id="rdt" style="margin:0">Pack ouvert</h2>
+<div style="margin:0" id="rdinfo"></div>
+<label id="rdamtrow">Quantité à ouvrir ou à prendre<input id="rdamt" type="number" min="0" step="any" value="1"></label>
 <div id="rdbtns" style="display:flex;gap:8px;flex-wrap:wrap"></div>
 <div class="err" id="rde"></div>
 <div class="act"><button type="button" id="rdx">Fermer</button></div></div></dialog>
@@ -663,7 +665,7 @@ async function refresh(){
   (P&&R)?pages(()=>sb.from("move_prices").select("move_id,price").order("move_id"),5):[],
   me.role==="owner"?pages(()=>sb.from("members").select("*").order("created_at")):[]]);
  const pm={};prices.forEach(p=>pm[p.item_id]=+p.price);const mp={};mprices.forEach(x=>mp[x.move_id]=+x.price);
- S.items=items.map(i=>({id:i.id,name:i.name,cat:i.cat||"",lot:i.lot||"",code:i.code||"",qty:+i.qty,unit:i.unit,min:+i.min_qty,exp:i.exp||"",loc:i.loc||"",machine:i.machine||"",photo:i.photo||"",r1:+i.r1||0,r2:+i.r2||0,r1box:+i.r1_box||0,r2box:+i.r2_box||0,opened:i.opened_at||"",stab:+i.stab_days||0,qclot:i.qc_lot||"",qcdate:i.qc_date||"",price:pm[i.id]??0}));
+ S.items=items.map(i=>({id:i.id,name:i.name,cat:i.cat||"",lot:i.lot||"",code:i.code||"",qty:+i.qty,unit:i.unit,min:+i.min_qty,exp:i.exp||"",loc:i.loc||"",machine:i.machine||"",photo:i.photo||"",r1:+i.r1||0,r2:+i.r2||0,r1box:+i.r1_box||0,r2box:+i.r2_box||0,opened:i.opened_at||"",stab:+i.stab_days||0,qclot:i.qc_lot||"",qcdate:i.qc_date||"",open:+i.open_qty||0,price:pm[i.id]??0}));
  S.moves=moves.map(m=>({mid:m.id,t:Date.parse(m.created_at),id:m.item_id,name:m.item_name,type:m.type,qty:+m.qty,price:mp[m.id]??0,by:m.by_name||""}));
  S.members=members;
  $("sync").textContent="Synchronisé "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
@@ -764,7 +766,8 @@ $("gq").oninput=()=>{$("q").value=$("gq").value;if(tab!=="t-stock")go("t-stock")
 /* boite ouverte : contenu en cours, limite de stabilite, dernier QC */
 function frd(s){return s?new Date(s+"T00:00:00").toLocaleDateString("fr-FR"):""}
 function addDays(s,n){const d=new Date(s+"T00:00:00");d.setDate(d.getDate()+n);return ymd(d.getTime())}
-function inUse(i){return (+i.r1||0)>0||(+i.r2||0)>0}
+function openQty(i){return +i.open||0}
+function inUse(i){return (+i.r1||0)>0||(+i.r2||0)>0||openQty(i)>0}
 function openInfo(i){
  if(!inUse(i))return null;
  const lim=i.opened&&+i.stab>0?addDays(i.opened,+i.stab):"";
@@ -778,8 +781,8 @@ function stockTr(i,ind,M,P){const s=status(i);
  const nm=ind?`<b>Lot ${esc(i.lot)||"—"}</b><div class="sub">${esc(i.code)||"—"}${i.loc?" · "+esc(i.loc):""}</div>`:`<b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}${i.loc?" · "+esc(i.loc):""}</div>`;
  const oi=openInfo(i);
  return`<tr${ind?' class="gdet" data-g="'+esc(ind)+'"'+(openGroups.has(ind)?"":" hidden"):""}><td data-l="Article">${ind?'<span class="gtree" aria-hidden="true">↳</span> ':''}<span>${nm}</span></td><td data-l="Machine">${esc(i.machine)||"—"}</td>
-<td data-l="Quantité"><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span title="Boîtes fermées (réserve)">${esc(i.qty)} ${esc(i.unit)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div><div class="sub">Fermé · seuil ${esc(i.min)}</div>${hasRg(i)?`<div class="sub">${rgSub(i)}</div>`:""}</td>${P?`<td data-l="Prix">${fmt(i.price)}</td>`:""}<td data-l="Péremption">${esc(i.exp)||"—"}</td><td data-l="État"><span class="tag ${s[2]}">${s[1]}</span>${oi&&oi.state&&oi.state!=="ok"?`<div class="sub"><span class="tag ${oi.state==="exp"?"bad":"warn"}" title="Boîte ouverte le ${frd(i.opened)} · stabilité ${+i.stab} j">${oi.state==="exp"?"Ouverte : dépassée":"Ouverte ≤ 30 j"}</span></div>`:""}</td>
-<td data-l="" style="white-space:nowrap">${M&&hasRg(i)?`<button class="sm" data-a="rg" data-id="${esc(i.id)}" title="Utiliser R1 / R2" aria-label="Utiliser R1 ou R2">🧪</button> `:""}<button class="sm" data-a="inv" data-id="${esc(i.id)}" title="Voir ou ajouter la facture" aria-label="Voir la facture">🧾 Facture</button> ${i.code?`<button class="sm" data-a="bc" data-id="${esc(i.id)}" title="Imprimer le code-barres" aria-label="Imprimer le code-barres">🏷️</button> `:""}${can("edit")?`<button class="sm" data-a="edit" data-id="${esc(i.id)}">Modifier</button> `:""}${can("del")?`<button class="sm" data-a="del" data-id="${esc(i.id)}">Supprimer</button>`:""}</td></tr>`}
+<td data-l="Quantité"><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span title="Boîtes fermées (réserve)">${esc(i.qty)} ${esc(i.unit)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div><div class="sub">Fermé · seuil ${esc(i.min)}</div>${rgSub(i)?`<div class="sub">${rgSub(i)}</div>`:""}</td>${P?`<td data-l="Prix">${fmt(i.price)}</td>`:""}<td data-l="Péremption">${esc(i.exp)||"—"}</td><td data-l="État"><span class="tag ${s[2]}">${s[1]}</span>${oi&&oi.state&&oi.state!=="ok"?`<div class="sub"><span class="tag ${oi.state==="exp"?"bad":"warn"}" title="Boîte ouverte le ${frd(i.opened)} · stabilité ${+i.stab} j">${oi.state==="exp"?"Ouvert : dépassé":"Ouvert ≤ 30 j"}</span></div>`:""}</td>
+<td data-l="" style="white-space:nowrap">${M?`<button class="sm" data-a="rg" data-id="${esc(i.id)}" title="${hasRg(i)?"Utiliser R1 / R2":"Ouvrir ou gérer le pack"}" aria-label="${hasRg(i)?"Utiliser R1 ou R2":"Pack ouvert"}">${hasRg(i)?"🧪":"📦"}</button> `:""}<button class="sm" data-a="inv" data-id="${esc(i.id)}" title="Voir ou ajouter la facture" aria-label="Voir la facture">🧾 Facture</button> ${i.code?`<button class="sm" data-a="bc" data-id="${esc(i.id)}" title="Imprimer le code-barres" aria-label="Imprimer le code-barres">🏷️</button> `:""}${can("edit")?`<button class="sm" data-a="edit" data-id="${esc(i.id)}">Modifier</button> `:""}${can("del")?`<button class="sm" data-a="del" data-id="${esc(i.id)}">Supprimer</button>`:""}</td></tr>`}
 function renderStock(){const P=can("prices"),q=$("q").value.toLowerCase(),c=$("cat").value,mc=$("mach").value,low=lowItems();
  const ms=[...new Set(S.items.map(i=>i.machine).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
  $("mach").innerHTML='<option value="">Toutes machines</option>'+ms.map(m=>`<option ${m===mc?"selected":""}>${esc(m)}</option>`).join("");
@@ -788,10 +791,10 @@ function renderStock(){const P=can("prices"),q=$("q").value.toLowerCase(),c=$("c
  S.items.forEach(i=>{const s=status(i)[0];if(s==="soon")cnt.soon++;if(s==="exp")cnt.exp++});
  const opn=S.items.filter(i=>{const o=openInfo(i);return o&&(o.state==="exp"||o.state==="soon")});
  let h="";if(low.length)h=`<div class="alert"><b>Stock bas :</b> ${low.map(i=>esc(i.name)+" ("+esc(i.qty)+" "+esc(i.unit)+")").join(", ")}</div>`;
- if(opn.length)h+=`<div class="alert"><b>Boîte ouverte — contrôle :</b> ${opn.map(i=>{const o=openInfo(i);return esc(rgBase(i.name))+(o.state==="exp"?" (limite dépassée le "+frd(o.limit)+")":" (limite le "+frd(o.limit)+")")}).join(", ")}</div>`;
+ if(opn.length)h+=`<div class="alert"><b>Pack ouvert — contrôle :</b> ${opn.map(i=>{const o=openInfo(i);return esc(rgBase(i.name))+(o.state==="exp"?" (limite dépassée le "+frd(o.limit)+")":" (limite le "+frd(o.limit)+")")}).join(", ")}</div>`;
  if("Notification"in window&&Notification.permission==="default")h+='<button id="nbtn" style="margin-bottom:10px">Activer les notifications</button>';
  $("alerts").innerHTML=h;
- const defs=[["","Articles",cnt.all],["low","Stock bas / rupture",cnt.low],["soon","Péremption &lt; 30 j",cnt.soon],["exp","Périmés",cnt.exp],["use","Boîte ouverte",cnt.use]];
+ const defs=[["","Articles",cnt.all],["low","Stock bas / rupture",cnt.low],["soon","Péremption &lt; 30 j",cnt.soon],["exp","Périmés",cnt.exp],["use","Pack ouvert",cnt.use]];
  $("stats").innerHTML=defs.map(d=>`<button class="stat ${filter===d[0]?"on":""}" data-f="${d[0]}"><b>${d[2]}</b><span>${d[1]}</span></button>`).join("");
  $("th").innerHTML="<tr><th>Article</th><th>Machine</th><th>Quantité</th>"+(P?"<th>Prix</th>":"")+"<th>Péremption</th><th>État</th><th></th></tr>";
  const list=S.items.filter(i=>{const s=status(i)[0];if(filter==="use")return inUse(i);if(filter==="low"&&!(s==="low"||s==="out"))return false;if(filter&&filter!=="low"&&s!==filter)return false;if(c&&i.cat!==c)return false;if(mc&&i.machine!==mc)return false;return !q||[i.name,i.lot,i.loc,i.code,i.machine].join(" ").toLowerCase().includes(q)});
@@ -876,24 +879,51 @@ $("mf").t.onchange=e=>{$("mpl").hidden=!(can("prices")&&e.target.value==="in")};
 /* ---- réactifs R1 / R2 : une boîte de Lipase = 4 R1 et 2 R2 ---- */
 let rgId=null;
 function hasRg(i){return !!(i&&(+i.r1box>0||+i.r2box>0||+i.r1>0||+i.r2>0))}
-function rgSub(i){if(!hasRg(i))return"";const o=openInfo(i);
- return `En cours : ${inUse(i)?`<b>${+i.r1||0} R1 · ${+i.r2||0} R2</b>`:"aucun R1/R2"}${o&&o.limit?` · limite ${frd(o.limit)}`:+""}${i.qclot?" · "+esc(i.qclot):""}`}
+function rgSub(i){if(!hasRg(i)&&!openQty(i))return"";const o=openInfo(i),seg=[];
+ if(hasRg(i))seg.push((+i.r1||0)||(+i.r2||0)?`<b>${+i.r1||0} R1 · ${+i.r2||0} R2</b>`:"aucun R1/R2");
+ if(openQty(i)>0)seg.push(`<b>${openQty(i)} ${esc(i.unit)}</b>`);
+ return `En cours : ${seg.join(" + ")}${o&&o.limit?` · limite ${frd(o.limit)}`:+""}${i.qclot?" · "+esc(i.qclot):""}`}
 function rgErr(er){
  if(er&&/PGRST20[24]|42703|42883/.test(er.code))return"Les R1/R2 ne sont pas encore activés dans la base : exécutez la mise à jour SQL (R1/R2).";
  return friendly(er)}
 function openReagent(i){rgId=i.id;$("rdt").textContent=i.name;$("rde").textContent="";drawReagent();$("rdlg").showModal()}
 function drawReagent(){
  const i=S.items.find(x=>x.id===rgId);if(!i)return;
- const q=+i.qty||0,r1=+i.r1||0,r2=+i.r2||0;
- $("rdinfo").innerHTML=`${q} boîte${q>1?"s":""} fermée${q>1?"s":""} · boîte ouverte : <b>${r1} R1</b>, <b>${r2} R2</b>`+(r1<=0&&r2<=0&&q>0?`<div class="sub">Ouvrez une boîte pour prendre un R1 ou un R2.</div>`:"");
+ const q=+i.qty||0,r1=+i.r1||0,r2=+i.r2||0,op=openQty(i),o=openInfo(i),rg=hasRg(i);
+ $("rdt").textContent=i.name;
+ $("rdinfo").innerHTML=`Scellé : <b>${q} ${esc(i.unit)}</b><br>`+(op>0||r1>0||r2>0?`Pack ouvert : ${rg?`<b>${r1} R1</b>, <b>${r2} R2</b> `:""}${op>0?`<b>${op} ${esc(i.unit)}</b>`:""}${i.opened?" · ouvert le "+frd(i.opened):""}${o&&o.limit?` · <b>limite ${frd(o.limit)}</b>`:""}`:"aucun pack ouvert")+(i.qclot?`<div class="sub">Dernier QC / calibration : ${esc(i.qclot)}${i.qcdate?" · "+frd(i.qcdate):""}</div>`:"")+(rg&&r1<=0&&r2<=0&&q>0?`<div class="sub">Ouvrez une boîte pour prendre un R1 ou un R2.</div>`:"");
+ $("rdamtrow").hidden=rg;
  let h="";
  if(+i.r1box>0||r1>0)h+=`<button class="p" data-rg="r1" ${r1<=0?"disabled":""}>Utiliser R1 (${r1})</button>`;
  if(+i.r2box>0||r2>0)h+=`<button class="p" data-rg="r2" ${r2<=0?"disabled":""}>Utiliser R2 (${r2})</button>`;
- h+=`<button data-rg="box" ${q<1?"disabled":""}>Ouvrir une boîte</button>`;
+ if(rg)h+=`<button data-rg="box" ${q<1?"disabled":""}>Ouvrir une boîte</button>`;
+ else{
+  h+=`<button class="p" data-rg="open" ${q<1?"disabled":""}>Ouvrir un pack</button>`;
+  if(op>0)h+=`<button data-rg="take">Prendre dans le pack</button><button data-rg="close">Fermer le pack</button>`;
+ }
  $("rdbtns").innerHTML=h}
 $("rdbtns").onclick=e=>{const b=e.target.closest("button[data-rg]");if(b&&!b.disabled)rgMove(b.dataset.rg)};
+function packErr(er){if(er&&/PGRST20[24]|42703/.test(er.code))return"Le pack ouvert n’est pas encore activé dans la base : exécutez la mise à jour SQL (pack ouvert).";return friendly(er)}
+function packMove(part){
+ const i=S.items.find(x=>x.id===rgId);if(!i)return;
+ const amt=+$("rdamt").value||0,row={};
+ if(part!=="close"&&!(amt>0))return $("rde").textContent="Entrez une quantité.";
+ if(part==="open"){
+  if((+i.qty||0)<1)return $("rde").textContent="Aucun pack fermé.";
+  row.qty=(+i.qty||0)-1;row.open_qty=openQty(i)+amt;row.opened_at=i.opened||ymd(Date.now());
+ }else if(part==="take"){
+  if(openQty(i)<amt)return $("rde").textContent="Le pack ouvert contient "+openQty(i)+" "+i.unit+".";
+  row.open_qty=openQty(i)-amt;
+ }else row.open_qty=0;
+ busy(null,async()=>{try{
+  let u=sb.from("items").update(row).eq("id",rgId);if(part==="open")u=u.eq("qty",i.qty);
+  const{data,error}=await u.select("id");if(error)throw error;if(!data.length)throw new Error("Le stock a changé. Réessayez.");
+  await refresh();drawReagent();render();
+  toast(part==="open"?"Pack ouvert : "+amt+" "+i.unit:part==="take"?"Retiré du pack : "+amt+" "+i.unit:"Pack fermé");
+ }catch(er){$("rde").textContent=packErr(er)}})}
 function rgMove(part){
  $("rde").textContent="";
+ if(part==="open"||part==="take"||part==="close")return packMove(part);
  busy(null,async()=>{try{
   const{data,error}=await sb.rpc("use_reagent",{_item:rgId,_part:part});if(error)throw error;
   if(part==="box"){const it=S.items.find(x=>x.id===rgId);if(it&&!it.opened){try{await sb.from("items").update({opened_at:ymd(Date.now())}).eq("id",rgId)}catch(e){console.warn("opened_at",e)}}}
@@ -947,7 +977,7 @@ function suggestCode(avoid){
 }
 $("codesug").onclick=()=>{const f=$("f");f.code.value=suggestCode(f.code.value);f.code.focus()};
 function openItem(i){editId=i?i.id:null;const f=$("f");f.reset();$("fe").textContent="";f.cat.innerHTML=CATS.map(c=>`<option>${c}</option>`).join("");
- f.opened.value=i?i.opened||"":"";f.stab.value=i?i.stab||0:0;f.qclot.value=i?i.qclot||"":"";f.qcdate.value=i?i.qcdate||"":"";
+ f.opened.value=i?i.opened||"":"";f.stab.value=i?i.stab||0:0;f.qclot.value=i?i.qclot||"":"";f.qcdate.value=i?i.qcdate||"":"";f.openq.value=i?i.open||0:0;
  $("codelist").innerHTML=S.items.filter(x=>x.code).slice(0,300).map(x=>`<option value="${esc(x.code)}">${esc(x.name)}</option>`).join("");
  if(i)["name","cat","lot","code","qty","unit","min","price","exp","loc","machine"].forEach(k=>f[k].value=i[k]??"");
  if(!i)f.code.value=suggestCode();
@@ -959,7 +989,7 @@ $("f").onsubmit=e=>{e.preventDefault();const f=e.target;
  const o={name:f.name.value.trim(),cat:f.cat.value,lot:f.lot.value.trim(),code:f.code.value.trim(),qty:+f.qty.value,unit:f.unit.value.trim()||"pcs",min:+f.min.value||0,exp:f.exp.value,loc:f.loc.value.trim(),machine:f.machine.value.trim(),price:+f.price.value||0};
  if(!o.name)return;
    const rg={r1box:+f.r1box.value||0,r2box:+f.r2box.value||0,r1:+f.r1.value||0,r2:+f.r2.value||0};
-  const op={opened_at:f.opened.value||null,stab_days:+f.stab.value||0,qc_lot:f.qclot.value.trim(),qc_date:f.qcdate.value||null};
+  const op={opened_at:f.opened.value||null,stab_days:+f.stab.value||0,qc_lot:f.qclot.value.trim(),qc_date:f.qcdate.value||null,open_qty:+f.openq.value||0};
  busy(f.querySelector("button.p"),async()=>{
   let id=editId,warn="";
   try{
@@ -977,8 +1007,8 @@ $("f").onsubmit=e=>{e.preventDefault();const f=e.target;
    try{const{error}=await sb.from("items").update({r1:rg.r1,r2:rg.r2,r1_box:rg.r1box,r2_box:rg.r2box}).eq("id",id);if(error)throw error}
    catch(er3){console.warn("r1r2",er3);warn="Les R1/R2 n’ont pas été sauvegardés. "+rgErr(er3)+" "}
   }
-  if(id&&(op.opened_at||op.stab_days||op.qc_lot||op.qc_date||old.opened||old.stab||old.qclot)){
-   try{const{error}=await sb.from("items").update({opened_at:op.opened_at,stab_days:op.stab_days,qc_lot:op.qc_lot,qc_date:op.qc_date}).eq("id",id);if(error)throw error}
+  if(id&&(op.opened_at||op.stab_days||op.qc_lot||op.qc_date||op.open_qty||old.opened||old.stab||old.qclot||old.open)){
+   try{const{error}=await sb.from("items").update({opened_at:op.opened_at,stab_days:op.stab_days,qc_lot:op.qc_lot,qc_date:op.qc_date,open_qty:op.open_qty}).eq("id",id);if(error)throw error}
    catch(er4){console.warn("open",er4);warn+="Les infos de boîte ouverte / QC n’ont pas été sauvegardées. "+opErr(er4)+" "}
   }
   if(pendingInv!==undefined){
