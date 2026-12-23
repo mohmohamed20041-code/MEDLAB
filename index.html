@@ -894,9 +894,16 @@ function rgSub(i){if(!hasRg(i)&&!openQty(i))return"";const o=openInfo(i),seg=[];
  if(hasRg(i))seg.push((+i.r1||0)||(+i.r2||0)?`<b>${+i.r1||0} R1 · ${+i.r2||0} R2</b>`:(+i.qty||0)<1?"<b>Kit terminé</b>":"aucun R1/R2");
  if(openQty(i)>0)seg.push(`<b>${openQty(i)} ${esc(i.unit)}</b>`);
  return `En cours : ${seg.join(" + ")}${o&&o.limit?` · limite ${frd(o.limit)}`:+""}${i.qclot?" · "+esc(i.qclot):""}`}
+function dbReady(er){return !(er&&/PGRST20[24]|42703|42883|42P01/.test(er.code))}
 function rgErr(er){
  if(er&&/PGRST20[24]|42703|42883/.test(er.code))return"Les R1/R2 ne sont pas encore activés dans la base : exécutez la mise à jour SQL (R1/R2).";
  return friendly(er)}
+function rdShow(msg,er){
+ const e=$("rde");
+ if(dbReady(er)){e.textContent=msg;return}
+ e.innerHTML=`<div>${esc(msg)}</div><button type="button" class="sm" id="rdejump">Voir ce qui manque dans la base</button>`;
+}
+function rdDbPage(){try{$("rdlg").close()}catch(e){}go("t-set");setTimeout(()=>{const b=$("setdb");if(b)b.scrollIntoView({block:"start"})},80)}
 function openReagent(i){rgId=i.id;$("rdt").textContent=i.name;$("rde").textContent="";drawReagent();$("rdlg").showModal()}
 function drawReagent(){
  const i=S.items.find(x=>x.id===rgId);if(!i)return;
@@ -937,7 +944,7 @@ function packMove(part){
   }
   await refresh();drawReagent();render();
   toast(part==="open"?"Pack ouvert : "+amt+" "+i.unit+" · mouvement enregistré":part==="take"?"Retiré du pack : "+amt+" "+i.unit+" · mouvement enregistré":"Pack fermé");
- }catch(er){$("rde").textContent=packErr(er)}})}
+   }catch(er){rdShow(packErr(er),er)}})}
 function rgMove(part){
  $("rde").textContent="";
  if(part==="open"||part==="take"||part==="close")return packMove(part);
@@ -946,7 +953,8 @@ function rgMove(part){
   if(part==="box"){const it=S.items.find(x=>x.id===rgId);if(it&&!it.opened){try{await sb.from("items").update({opened_at:ymd(Date.now())}).eq("id",rgId)}catch(e){console.warn("opened_at",e)}}}
   await refresh();drawReagent();render();
   toast(part==="box"?"Boîte ouverte : "+data.r1+" R1, "+data.r2+" R2":part==="r1"?"R1 utilisé : reste "+data.r1+" R1":"R2 utilisé : reste "+data.r2+" R2");
- }catch(er){$("rde").textContent=rgErr(er)}})}
+   }catch(er){rdShow(rgErr(er),er)}})}
+$("rde").onclick=e=>{if(e.target.closest("#rdejump"))rdDbPage()};
 $("rdx").onclick=()=>$("rdlg").close();
 /* ---- étiquettes de code-barres (impression) ---- */
 function printLabels(list){
