@@ -880,7 +880,7 @@ $("mf").t.onchange=e=>{$("mpl").hidden=!(can("prices")&&e.target.value==="in")};
 let rgId=null;
 function hasRg(i){return !!(i&&(+i.r1box>0||+i.r2box>0||+i.r1>0||+i.r2>0))}
 function rgSub(i){if(!hasRg(i)&&!openQty(i))return"";const o=openInfo(i),seg=[];
- if(hasRg(i))seg.push((+i.r1||0)||(+i.r2||0)?`<b>${+i.r1||0} R1 · ${+i.r2||0} R2</b>`:"aucun R1/R2");
+ if(hasRg(i))seg.push((+i.r1||0)||(+i.r2||0)?`<b>${+i.r1||0} R1 · ${+i.r2||0} R2</b>`:(+i.qty||0)<1?"<b>Kit terminé</b>":"aucun R1/R2");
  if(openQty(i)>0)seg.push(`<b>${openQty(i)} ${esc(i.unit)}</b>`);
  return `En cours : ${seg.join(" + ")}${o&&o.limit?` · limite ${frd(o.limit)}`:+""}${i.qclot?" · "+esc(i.qclot):""}`}
 function rgErr(er){
@@ -889,14 +889,22 @@ function rgErr(er){
 function openReagent(i){rgId=i.id;$("rdt").textContent=i.name;$("rde").textContent="";drawReagent();$("rdlg").showModal()}
 function drawReagent(){
  const i=S.items.find(x=>x.id===rgId);if(!i)return;
- const q=+i.qty||0,r1=+i.r1||0,r2=+i.r2||0,op=openQty(i),o=openInfo(i),rg=hasRg(i);
+ const q=+i.qty||0,r1=+i.r1||0,r2=+i.r2||0,op=openQty(i),o=openInfo(i),rg=hasRg(i),b1=+i.r1box||0,b2=+i.r2box||0;
+ const lim=(i.opened?" · ouvert le "+frd(i.opened):"")+(o&&o.limit?` · <b>limite ${frd(o.limit)}</b>`:"");
+ let line;
+ if(rg){
+  if(r1>0||r2>0)line=`<div>Kit ouvert : <b>${r1} R1</b> · <b>${r2} R2</b>${lim}</div>`;
+  else if(q>0)line=`<div><b>Kit terminé</b> : aucun R1, aucun R2. Ouvrez une boîte : +${b1} R1, +${b2} R2.</div>`;
+  else line=`<div><b>Kit terminé</b> : aucun R1, aucun R2, aucune boîte fermée.</div>`;
+ }else if(op>0)line=`<div>Pack ouvert : <b>${op} ${esc(i.unit)}</b>${lim}</div>`;
+ else line=`<div>aucun pack ouvert</div>`;
  $("rdt").textContent=i.name;
- $("rdinfo").innerHTML=`Scellé : <b>${q} ${esc(i.unit)}</b><br>`+(op>0||r1>0||r2>0?`Pack ouvert : ${rg?`<b>${r1} R1</b>, <b>${r2} R2</b> `:""}${op>0?`<b>${op} ${esc(i.unit)}</b>`:""}${i.opened?" · ouvert le "+frd(i.opened):""}${o&&o.limit?` · <b>limite ${frd(o.limit)}</b>`:""}`:"aucun pack ouvert")+(i.qclot?`<div class="sub">Dernier QC / calibration : ${esc(i.qclot)}${i.qcdate?" · "+frd(i.qcdate):""}</div>`:"")+(rg&&r1<=0&&r2<=0&&q>0?`<div class="sub">Ouvrez une boîte pour prendre un R1 ou un R2.</div>`:"");
+ $("rdinfo").innerHTML=`Scellé : <b>${q} ${esc(i.unit)}</b>`+line+(i.qclot?`<div class="sub">Dernier QC / calibration : ${esc(i.qclot)}${i.qcdate?" · "+frd(i.qcdate):""}</div>`:"");
  $("rdamtrow").hidden=rg;
  let h="";
- if(+i.r1box>0||r1>0)h+=`<button class="p" data-rg="r1" ${r1<=0?"disabled":""}>Utiliser R1 (${r1})</button>`;
- if(+i.r2box>0||r2>0)h+=`<button class="p" data-rg="r2" ${r2<=0?"disabled":""}>Utiliser R2 (${r2})</button>`;
- if(rg)h+=`<button data-rg="box" ${q<1?"disabled":""}>Ouvrir une boîte</button>`;
+ if(rg&&(b1>0||r1>0))h+=`<button class="p" data-rg="r1" ${r1<=0?"disabled":""}>Utiliser R1 (${r1})</button>`;
+ if(rg&&(b2>0||r2>0))h+=`<button class="p" data-rg="r2" ${r2<=0?"disabled":""}>Utiliser R2 (${r2})</button>`;
+ if(rg)h+=`<button ${q<1?"disabled":""} data-rg="box">Ouvrir une boîte (+${b1} R1, +${b2} R2)</button>`;
  else{
   h+=`<button class="p" data-rg="open" ${q<1?"disabled":""}>Ouvrir un pack</button>`;
   if(op>0)h+=`<button data-rg="take">Prendre dans le pack</button><button data-rg="close">Fermer le pack</button>`;
