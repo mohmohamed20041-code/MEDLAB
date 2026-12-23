@@ -435,6 +435,12 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 <label>Nouveau code<input id="icnew" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="4 caractères minimum"></label>
 <div class="act" style="justify-content:flex-start"><button class="p" id="isave">Changer le code</button></div>
 <div class="err" id="ise"></div></div></div>
+<div class="box" id="setdb" style="max-width:520px;margin-top:12px"><div style="display:grid;gap:10px">
+<h2 style="margin:0">Contrôle de la base</h2>
+<p class="sub" style="margin:0">Liste les colonnes et les fonctions du pack ouvert et des R1 / R2. Si une ligne dit « manque », collez <b>pack-setup.sql</b> dans Supabase → SQL Editor, puis appuyez sur Run.</p>
+<div class="act" style="justify-content:flex-start"><button id="dbcheckbtn">Vérifier maintenant</button></div>
+<div id="dbcheckout" style="margin:0">—</div>
+</div></div>
 </section>
 </div>
 </div>
@@ -1455,9 +1461,32 @@ function subText(){
  const plan=SUB.plan==="an"?"1 an":SUB.plan==="mois"?"1 mois":SUB.plan?"sur mesure":"—";
  const fin=d.toLocaleDateString("fr-FR");
  return days>0?"Abonnement "+plan+" actif jusqu’au "+fin+" ("+days+" jour"+(days>1?"s":"")+" restants).":"Abonnement expiré le "+fin+". Demandez un nouveau code par e-mail à la connexion, ou écrivez au service WhatsApp "+SVC_PHONE+"."}
+/* ---- contrôle de la base : colonnes et fonctions du pack ouvert / R1-R2 ---- */
+const PACK_COLS=["photo","r1","r2","r1_box","r2_box","opened_at","open_qty","stab_days","qc_lot","qc_date"];
+const NIL="00000000-0000-0000-0000-000000000000";
+const PACK_FNS=[["use_reagent",{_item:NIL,_part:"zzz"}],["open_pack",{_item:NIL,_qty:-1}],["take_pack",{_item:NIL,_qty:-1}]];
+async function dbCheck(){
+ const out=$("dbcheckout");if(!out)return;
+ const miss=[],rows=[];
+ for(const c of PACK_COLS){
+  const r=await sb.from("items").select(c).limit(1);
+  const ok=!(r.error&&(r.error.code==="42703"||/column .* does not exist/i.test(r.error.message||"")));
+  if(!ok)miss.push(c);rows.push([c,ok,"colonne"]);
+ }
+ for(const [n,a] of PACK_FNS){
+  const r=await sb.rpc(n,a);
+  const ok=!(r.error&&(r.error.code==="PGRST202"||/could not find the function|schema cache/i.test(r.error.message||"")));
+  if(!ok)miss.push(n);rows.push([n,ok,"fonction"]);
+ }
+ out.innerHTML=(miss.length
+  ?`<div class="err" style="display:block"><b>${miss.length} élément${miss.length>1?"s":""} manquant${miss.length>1?"s":""} :</b> ${miss.map(esc).join(", ")}. Collez pack-setup.sql dans Supabase → SQL Editor, puis Run.</div>`
+  :`<p class="sub" style="margin:0"><b>Tout est en place.</b> Le pack ouvert et les R1 / R2 peuvent s’enregistrer.</p>`)
+  +`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${rows.map(r=>`<span style="display:inline-flex;align-items:center;gap:4px"><span class="tag ${r[1]?"ok":"bad"}">${r[1]?"OK":"manque"}</span><span class="sub">${esc(r[0])} · ${r[2]}</span></span>`).join("")}</div>`;
+}
+$("dbcheckbtn").onclick=()=>dbCheck();
 function renderSet(){$("sname").value=LAB.name;$("cur").value=S.cur||"";$("se").textContent="";$("ise").textContent="";$("subline").textContent=subText();$("icod").value=ACTIVE_CODE||CODES[0];
  loadSub().then(()=>{if(tab==="t-set")$("subline").textContent=subText()});
- loadCode().then(()=>{if(tab==="t-set")$("icod").value=ACTIVE_CODE||CODES[0]})}
+ loadCode().then(()=>{if(tab==="t-set")$("icod").value=ACTIVE_CODE||CODES[0]});dbCheck()}
 $("icopy").onclick=async()=>{try{await navigator.clipboard.writeText($("icod").value);toast("Code copié")}catch(e){$("icod").select();try{document.execCommand("copy");toast("Code copié")}catch(e2){}}};
 $("isave").onclick=()=>busy($("isave"),async()=>{try{
  const c=$("icnew").value.trim().toUpperCase();if(c.length<4)throw new Error("Le code doit avoir au moins 4 caractères.");
