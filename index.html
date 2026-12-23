@@ -248,6 +248,14 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 .minilink{border:0;background:none;color:var(--acc);font-size:12.5px;font-weight:700;padding:0;box-shadow:none}
 .minilink:hover{border:0;box-shadow:none;text-decoration:underline}
 .mtable{min-width:0!important}
+.grow{cursor:pointer}
+.grow td{background:var(--bg)}
+.grow:hover td{background:var(--okbg)}
+.caret{display:inline-block;width:15px;color:var(--mut);font-size:12px}
+.gc{display:inline-block;font-size:11px;font-weight:700;color:var(--acc);background:var(--okbg);border-radius:20px;padding:1px 7px;margin-left:2px}
+.gdet td[data-l="Article"]{padding-left:26px}
+.gdet td[data-l="Article"] b{font-weight:600;font-size:13.5px}
+.gtree{color:var(--mut);margin-right:4px}
 @media (max-width:900px){
  main#app{grid-template-columns:1fr}
  #side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px 10px 8px;gap:6px}
@@ -740,6 +748,15 @@ $("hkpis").onclick=()=>go("t-stock");
 $("hrep").onclick=()=>go(can("reports")?"t-rep":"t-stock");
 $("gq").oninput=()=>{$("q").value=$("gq").value;if(tab!=="t-stock")go("t-stock");else renderStock()};
 
+/* une ligne par réactif : les lots du même réactif sont groupés */
+function rgBase(n){return String(n).split("·")[0].replace(/\s*[—–-]?\s*R1\s*[:×].*$/i,"").trim()}
+function rgKey(n){return rgBase(n).toLowerCase().replace(/\s+/g," ").trim()}
+const openGroups=new Set();
+function stockTr(i,ind,M,P){const s=status(i);
+ const nm=ind?`<b>Lot ${esc(i.lot)||"—"}</b><div class="sub">${esc(i.code)||"—"}${i.loc?" · "+esc(i.loc):""}${rgSub(i)}</div>`:`<b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}${i.loc?" · "+esc(i.loc):""}</div>`;
+ return`<tr${ind?' class="gdet" data-g="'+esc(ind)+'"'+(openGroups.has(ind)?"":" hidden"):""}><td data-l="Article">${ind?'<span class="gtree" aria-hidden="true">↳</span> ':''}<span>${nm}</span></td><td data-l="Machine">${esc(i.machine)||"—"}</td>
+<td data-l="Quantité"><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span>${esc(i.qty)} ${esc(i.unit)}${rgSub(i)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div><div class="sub">Seuil ${esc(i.min)}</div></td>${P?`<td data-l="Prix">${fmt(i.price)}</td>`:""}<td data-l="Péremption">${esc(i.exp)||"—"}</td><td data-l="État"><span class="tag ${s[2]}">${s[1]}</span></td>
+<td data-l="" style="white-space:nowrap">${M&&hasRg(i)?`<button class="sm" data-a="rg" data-id="${esc(i.id)}" title="Utiliser R1 / R2" aria-label="Utiliser R1 ou R2">🧪</button> `:""}<button class="sm" data-a="inv" data-id="${esc(i.id)}" title="Voir ou ajouter la facture" aria-label="Voir la facture">🧾 Facture</button> ${i.code?`<button class="sm" data-a="bc" data-id="${esc(i.id)}" title="Imprimer le code-barres" aria-label="Imprimer le code-barres">🏷️</button> `:""}${can("edit")?`<button class="sm" data-a="edit" data-id="${esc(i.id)}">Modifier</button> `:""}${can("del")?`<button class="sm" data-a="del" data-id="${esc(i.id)}">Supprimer</button>`:""}</td></tr>`}
 function renderStock(){const P=can("prices"),q=$("q").value.toLowerCase(),c=$("cat").value,mc=$("mach").value,low=lowItems();
  const ms=[...new Set(S.items.map(i=>i.machine).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
  $("mach").innerHTML='<option value="">Toutes machines</option>'+ms.map(m=>`<option ${m===mc?"selected":""}>${esc(m)}</option>`).join("");
@@ -755,11 +772,20 @@ function renderStock(){const P=can("prices"),q=$("q").value.toLowerCase(),c=$("c
  const list=S.items.filter(i=>{const s=status(i)[0];if(filter==="low"&&!(s==="low"||s==="out"))return false;if(filter&&filter!=="low"&&s!==filter)return false;if(c&&i.cat!==c)return false;if(mc&&i.machine!==mc)return false;return !q||[i.name,i.lot,i.loc,i.code,i.machine].join(" ").toLowerCase().includes(q)});
  lastList=list;
  $("stockmeta").textContent=list.length+" article"+(list.length>1?"s":"")+" affiché"+(list.length>1?"s":"")+(filter||q||c||mc?" (filtré)":"");
- const M=can("move");
- $("rows").innerHTML=list.map(i=>{const s=status(i);
- return`<tr><td data-l="Article"><span><b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}${i.loc?" · "+esc(i.loc):""}</div></span></td><td data-l="Machine">${esc(i.machine)||"—"}</td>
-<td data-l="Quantité"><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span>${esc(i.qty)} ${esc(i.unit)}${rgSub(i)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div><div class="sub">Seuil ${esc(i.min)}</div></td>${P?`<td data-l="Prix">${fmt(i.price)}</td>`:""}<td data-l="Péremption">${esc(i.exp)||"—"}</td><td data-l="État"><span class="tag ${s[2]}">${s[1]}</span></td>
-<td data-l="" style="white-space:nowrap">${M&&hasRg(i)?`<button class="sm" data-a="rg" data-id="${esc(i.id)}" title="Utiliser R1 / R2" aria-label="Utiliser R1 ou R2">🧪</button> `:""}<button class="sm" data-a="inv" data-id="${esc(i.id)}" title="Voir ou ajouter la facture" aria-label="Voir la facture">🧾 Facture</button> ${i.code?`<button class="sm" data-a="bc" data-id="${esc(i.id)}" title="Imprimer le code-barres" aria-label="Imprimer le code-barres">🏷️</button> `:""}${can("edit")?`<button class="sm" data-a="edit" data-id="${esc(i.id)}">Modifier</button> `:""}${can("del")?`<button class="sm" data-a="del" data-id="${esc(i.id)}">Supprimer</button>`:""}</td></tr>`}).join("");
+ const M=can("move"),order={exp:0,out:1,low:2,soon:3,ok:4},groups=new Map();
+ list.forEach(i=>{const k=rgKey(i.name);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i)});
+ let refs=0,html="";
+ groups.forEach((arr,k)=>{
+  if(arr.length<2){html+=stockTr(arr[0],"",M,P);return}
+  refs++;const open=openGroups.has(k);
+  const tot=arr.reduce((a,i)=>a+(+i.qty||0),0),pr=arr.reduce((a,i)=>a+(+i.price||0),0);
+  const ex=arr.map(i=>i.exp).filter(Boolean).sort()[0]||"";
+  const w=arr.map(i=>status(i)).sort((a,b)=>order[a[0]]-order[b[0]])[0];
+  html+=`<tr class="grow" data-g="${esc(k)}"><td data-l="Article"><span><span class="caret" aria-hidden="true">${open?"▾":"▸"}</span><b>${esc(rgBase(arr[0].name))}</b> <span class="gc">${arr.length} lots</span><div class="sub">${arr.map(i=>esc(i.lot)||"—").join(" · ")}</div></span></td><td data-l="Machine">${esc(arr[0].machine)||"—"}</td><td data-l="Quantité"><span><b>${tot}</b> ${esc(arr[0].unit)}</span><div class="sub">Total des lots</div></td>${P?`<td data-l="Prix">${fmt(pr)}</td>`:""}<td data-l="Péremption">${esc(ex)||"—"}</td><td data-l="État"><span class="tag ${w[2]}">${w[1]}</span></td><td data-l=""><button class="sm" data-g="${esc(k)}">${open?"Réduire":"Les "+arr.length+" lots"}</button></td></tr>`;
+  arr.forEach(i=>{html+=stockTr(i,k,M,P)});
+ });
+ $("rows").innerHTML=html;
+ $("stockmeta").textContent=list.length+" article"+(list.length>1?"s":"")+(refs?" · "+groups.size+" lignes":"")+(filter||q||c||mc?" (filtré)":"");
  $("empty").hidden=list.length>0}
 function renderMach(){const M=can("move"),g={};
  S.items.forEach(i=>{const k=i.machine||"Sans machine";(g[k]=g[k]||[]).push(i)});
@@ -869,6 +895,12 @@ function rowAction(e){const b=e.target.closest("button");if(!b||!b.dataset.id)re
   busy(null,async()=>{try{const{data,error}=await sb.from("items").delete().eq("id",id).select("id");if(error)throw error;if(!data.length)throw new Error("Permission refusée.");await refresh();render();toast("Article supprimé")}catch(er){toast(friendly(er))}});return}
  openMove(i,a)}
 $("rows").onclick=rowAction;$("machwrap").onclick=rowAction;
+$("rows").addEventListener("click",e=>{
+ if(e.target.closest("button[data-a]"))return;
+ const h=e.target.closest("tr.grow,button[data-g]");if(!h)return;
+ const k=h.dataset.g||h.closest("[data-g]").dataset.g;if(!k)return;
+ if(openGroups.has(k))openGroups.delete(k);else openGroups.add(k);
+ renderStock()});
 $("mf").onsubmit=e=>{e.preventDefault();const f=e.target,q=+f.q.value,type=f.t.value;
  if(!(q>0))return;const i=S.items.find(x=>x.id===moveRef.id);
  busy(f.querySelector("button.p"),async()=>{try{
