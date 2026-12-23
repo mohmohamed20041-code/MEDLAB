@@ -1316,7 +1316,11 @@ $("fdfile").onchange=async e=>{const f=e.target.files&&e.target.files[0];e.targe
 $("fdx").onclick=()=>$("fdlg").close();
 
 /* ---- rapports ---- */
-function sum(pre,type){return S.moves.filter(m=>m.type===type&&ymd(m.t).startsWith(pre)).reduce((a,m)=>a+m.qty*m.price,0)}
+/* Mouvement de transfert : ouvrir un pack ou une boîte ne consomme rien,
+   il déplace le stock vers le pack ouvert. Il reste dans le journal mais ne
+   compte pas dans la consommation. */
+function isTransfer(m){return / - (pack ouvert|bo[iî]te ouverte)$/.test((m&&m.name)||"")}
+function sum(pre,type){return S.moves.filter(m=>m.type===type&&!isTransfer(m)&&ymd(m.t).startsWith(pre)).reduce((a,m)=>a+m.qty*m.price,0)}
 function short(v){return v>=1000?(v/1000).toFixed(1)+"k":String(Math.round(v))}
 function chart(id,labels,series,type){const W=600,H=190,p=30,mx=Math.max(1,...series.flatMap(s=>s.v)),n=labels.length,bw=(W-p*2)/n;let g="";
  for(let k=0;k<=3;k++){const y=H-p-(H-p*2)*k/3;g+=`<line x1="${p}" x2="${W-p}" y1="${y}" y2="${y}" class="gl"/><text x="${p-4}" y="${y+3}" text-anchor="end" class="tx">${short(mx*k/3)}</text>`}
@@ -1327,8 +1331,8 @@ function chart(id,labels,series,type){const W=600,H=190,p=30,mx=Math.max(1,...se
 function renderRep(){const P=can("prices"),td=ymd(Date.now()),y=td.slice(0,4);
  $("t-rep").classList.toggle("nop",!P);$("chartsec").hidden=!P;
  const wk=(()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-d.getDay());return d.getTime()})();
- const tot=(f,type)=>S.moves.filter(m=>m.type===type&&f(m.t)).reduce((a,m)=>a+m.qty*m.price,0);
- const nb=(f,type)=>S.moves.filter(m=>m.type===type&&f(m.t)).length;
+ const tot=(f,type)=>S.moves.filter(m=>m.type===type&&!isTransfer(m)&&f(m.t)).reduce((a,m)=>a+m.qty*m.price,0);
+ const nb=(f,type)=>S.moves.filter(m=>m.type===type&&!isTransfer(m)&&f(m.t)).length;
  $("cards").innerHTML=[["Aujourd’hui",t=>ymd(t)===td],["Cette semaine",t=>t>=wk],["Ce mois",t=>ymd(t).startsWith(td.slice(0,7))],["Cette année",t=>ymd(t).startsWith(y)]].map(c=>`<div class="box"><b>${c[0]}</b><div><span>Entrées (${nb(c[1],"in")})</span><span class="pv">${fmt(tot(c[1],"in"))}</span></div><div><span>Sorties (${nb(c[1],"out")})</span><span class="pv">${fmt(tot(c[1],"out"))}</span></div></div>`).join("");
  renderLog();renderUsage();
  if(!P)return;
@@ -1336,7 +1340,7 @@ function renderRep(){const P=can("prices"),td=ymd(Date.now()),y=td.slice(0,4);
  chart("c1",ms.map((_,i)=>i+1),[{v:ms.map(m=>sum(m,"in")),c:"var(--acc)"},{v:ms.map(m=>sum(m,"out")),c:"var(--warn)"}],"bar");
  const ds=[...Array(30)].map((_,i)=>ymd(Date.now()-(29-i)*864e5));
  chart("c2",ds.map(d=>d.slice(8)),[{v:ds.map(d=>sum(d,"in")),c:"var(--acc)"},{v:ds.map(d=>sum(d,"out")),c:"var(--warn)"}],"line");
- $("repnote").textContent="Achats = entrées de stock × prix. Consommation = sorties de stock × prix. La semaine commence le dimanche."}
+ $("repnote").textContent="Achats = entrées de stock × prix. Consommation = sorties de stock × prix. Ouvrir un pack ou une boîte ne compte pas comme une consommation : la ligne reste dans le journal. La semaine commence le dimanche."}
 
 function renderUsage(){
  const DAY=864e5,now=Date.now(),by={};
@@ -1345,10 +1349,11 @@ function renderUsage(){
  S.items.forEach(it=>{
   const ms=by[it.id]||[];if(!ms.length)return;
   const first=ms[0].t,days=Math.max(1,(now-first)/DAY);
-  const out=ms.filter(m=>m.type==="out").reduce((a,m)=>a+m.qty,0);
+  const out=ms.filter(m=>m.type==="out"&&!isTransfer(m)).reduce((a,m)=>a+m.qty,0);
   const rate=out/days;
   let bal=0,start=null;const cyc=[];
   ms.forEach(m=>{
+   if(isTransfer(m))return;
    if(m.type==="in"){if(start===null)start=m.t;bal+=m.qty}
    else{bal-=m.qty;if(bal<=0&&start!==null){cyc.push((m.t-start)/DAY);start=null;bal=0}}});
   const avg=cyc.length?cyc.reduce((a,b)=>a+b,0)/cyc.length:null;
@@ -1360,7 +1365,7 @@ function renderUsage(){
  $("urep").innerHTML=rows.map(r=>`<tr><td data-l="Article"><b>${esc(r.name)}</b></td><td data-l="Consommation / jour">${f1(r.rate)} ${esc(r.unit)}</td><td data-l="Durée moyenne">${r.avg===null?"—":f1(r.avg)+" j"}</td><td data-l="Reste">${f1(r.qty)} ${esc(r.unit)}</td><td data-l="Jours restants">${r.left===null?"—":`<span class="tag ${r.left<=7?"bad":r.left<=30?"warn":"ok"}">${f1(r.left)} j</span>`}</td></tr>`).join("");
  $("uempty").hidden=rows.length>0;
  const lim=now-30*DAY,top={},usr={};
- S.moves.filter(m=>m.type==="out"&&m.t>=lim).forEach(m=>{
+ S.moves.filter(m=>m.type==="out"&&!isTransfer(m)&&m.t>=lim).forEach(m=>{
   const a=top[m.name]=top[m.name]||{q:0,v:0};a.q+=m.qty;a.v+=m.qty*m.price;
   const b=usr[m.by]=usr[m.by]||{q:0,v:0};b.q+=m.qty;b.v+=m.qty*m.price});
  const tr=o=>Object.entries(o).sort((a,b)=>b[1].q-a[1].q).slice(0,10).map(([k,v])=>`<tr><td data-l="Nom">${esc(k)}</td><td data-l="Sorties">${f1(v.q)}</td><td data-l="Valeur" class="pv">${fmt(v.v)}</td></tr>`).join("")||'<tr><td colspan="3" class="sub">Aucune sortie.</td></tr>';
