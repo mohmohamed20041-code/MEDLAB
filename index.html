@@ -903,23 +903,21 @@ function drawReagent(){
  }
  $("rdbtns").innerHTML=h}
 $("rdbtns").onclick=e=>{const b=e.target.closest("button[data-rg]");if(b&&!b.disabled)rgMove(b.dataset.rg)};
-function packErr(er){if(er&&/PGRST20[24]|42703/.test(er.code))return"Le pack ouvert n’est pas encore activé dans la base : exécutez la mise à jour SQL (pack ouvert).";return friendly(er)}
+function packErr(er){if(er&&/PGRST20[24]|42703|42883|42P01/.test(er.code))return"Le pack ouvert n’est pas encore activé dans la base : exécutez la mise à jour SQL (pack ouvert).";return friendly(er)}
 function packMove(part){
  const i=S.items.find(x=>x.id===rgId);if(!i)return;
- const amt=+$("rdamt").value||0,row={};
+ const amt=+$("rdamt").value||0;
  if(part!=="close"&&!(amt>0))return $("rde").textContent="Entrez une quantité.";
- if(part==="open"){
-  if((+i.qty||0)<1)return $("rde").textContent="Aucun pack fermé.";
-  row.qty=(+i.qty||0)-1;row.open_qty=openQty(i)+amt;row.opened_at=i.opened||ymd(Date.now());
- }else if(part==="take"){
-  if(openQty(i)<amt)return $("rde").textContent="Le pack ouvert contient "+openQty(i)+" "+i.unit+".";
-  row.open_qty=openQty(i)-amt;
- }else row.open_qty=0;
+ if(part==="open"&&(+i.qty||0)<1)return $("rde").textContent="Aucun pack fermé.";
+ if(part==="take"&&openQty(i)<amt)return $("rde").textContent="Le pack ouvert contient "+openQty(i)+" "+i.unit+".";
  busy(null,async()=>{try{
-  let u=sb.from("items").update(row).eq("id",rgId);if(part==="open")u=u.eq("qty",i.qty);
-  const{data,error}=await u.select("id");if(error)throw error;if(!data.length)throw new Error("Le stock a changé. Réessayez.");
+  if(part==="close"){
+   const{error}=await sb.from("items").update({open_qty:0}).eq("id",rgId);if(error)throw error;
+  }else{
+   const{error}=await sb.rpc(part==="open"?"open_pack":"take_pack",{_item:rgId,_qty:amt});if(error)throw error;
+  }
   await refresh();drawReagent();render();
-  toast(part==="open"?"Pack ouvert : "+amt+" "+i.unit:part==="take"?"Retiré du pack : "+amt+" "+i.unit:"Pack fermé");
+  toast(part==="open"?"Pack ouvert : "+amt+" "+i.unit+" · mouvement enregistré":part==="take"?"Retiré du pack : "+amt+" "+i.unit+" · mouvement enregistré":"Pack fermé");
  }catch(er){$("rde").textContent=packErr(er)}})}
 function rgMove(part){
  $("rde").textContent="";
@@ -1370,8 +1368,9 @@ function renderUsage(){
 function renderLog(){const p=$("lp").value,td=ymd(Date.now()),d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-d.getDay());const wk=d.getTime();
  const f=t=>p==="d"?ymd(t)===td:p==="w"?t>=wk:p==="m"?ymd(t).startsWith(td.slice(0,7)):p==="y"?ymd(t).startsWith(td.slice(0,4)):true;
  const list=S.moves.filter(m=>f(m.t)).sort((a,b)=>b.t-a.t).slice(0,300);
- $("lrows").innerHTML=list.map(m=>{const x=new Date(m.t);
- return`<tr><td data-l="Date">${x.toLocaleDateString("fr-FR")} ${x.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</td><td data-l="Article">${esc(m.name)}</td><td data-l="Type"><span class="tag ${m.type==="in"?"ok":"warn"}">${m.type==="in"?"Entrée":"Sortie"}</span></td><td data-l="Quantité">${esc(m.qty)}</td><td data-l="Valeur" class="pv">${fmt(m.qty*m.price)}</td><td data-l="Par">${esc(m.by)}</td><td data-l="">${can("move")?`<button class="sm" data-undo="${esc(m.mid)}"${m.id?"":" disabled title=\"Article supprimé\""}>Annuler</button>`:""}</td></tr>`}).join("");
+ $("lrows").innerHTML=list.map(m=>{const x=new Date(m.t),pk=/ - (pack ouvert|usage pack ouvert)$/.test(m.name||"");
+ const undo=pk?`<button class="sm" disabled title="Mouvement de pack : corrigez la quantité dans l’article">Annuler</button>`:(can("move")?`<button class="sm" data-undo="${esc(m.mid)}"${m.id?"":" disabled title=\"Article supprimé\""}>Annuler</button>`:"");
+ return`<tr><td data-l="Date">${x.toLocaleDateString("fr-FR")} ${x.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</td><td data-l="Article">${esc(m.name)}</td><td data-l="Type"><span class="tag ${m.type==="in"?"ok":"warn"}">${m.type==="in"?"Entrée":pk?"Pack":"Sortie"}</span></td><td data-l="Quantité">${esc(m.qty)}</td><td data-l="Valeur" class="pv">${fmt(m.qty*m.price)}</td><td data-l="Par">${esc(m.by)}</td><td data-l="">${undo}</td></tr>`}).join("");
  $("lempty").hidden=list.length>0}
 $("lp").onchange=renderLog;
 $("lrows").onclick=e=>{const b=e.target.closest("button[data-undo]");if(!b||b.disabled)return;
