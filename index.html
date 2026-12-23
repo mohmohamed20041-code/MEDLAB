@@ -30,7 +30,7 @@ button.p{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font
 button.sm{padding:4px 9px}
 button.lnk{border:0;background:none;padding:2px 0;color:var(--acc);text-decoration:underline}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;margin-bottom:12px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 15px;cursor:pointer;text-align:left;box-shadow:var(--shadow);min-width:0}
 .stat b{display:block;font-size:24px;line-height:1.15}.stat span{font-size:12px;color:var(--mut)}.stat.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--glow)}
 .phead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
@@ -92,6 +92,9 @@ label.f,.act,.f{grid-column:1/-1}label.ck{flex-direction:row;align-items:center;
  .rt td{display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;padding:3px 0}
  .rt td::before{content:attr(data-l);color:var(--mut);font-size:12px;flex:none}
  .rt td[data-l=""]::before{content:none}
+ #t-stock td[data-l="Quantité"],#t-stock td[data-l="État"],#t-stock td[data-l="Article"],#t-stock td[data-l=""]{flex-wrap:wrap}
+ #t-stock td .sub{flex:1 1 100%;text-align:right}
+ #t-stock td[data-l=""]{justify-content:flex-start;gap:6px}
 }
 
 /* ---- habillage labo : couleurs, animations, autocollants ---- */
@@ -248,6 +251,7 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 .minilink{border:0;background:none;color:var(--acc);font-size:12.5px;font-weight:700;padding:0;box-shadow:none}
 .minilink:hover{border:0;box-shadow:none;text-decoration:underline}
 .mtable{min-width:0!important}
+#t-stock td .sub{white-space:normal!important}
 .grow{cursor:pointer}
 .grow td{background:var(--bg)}
 .grow:hover td{background:var(--okbg)}
@@ -456,6 +460,14 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 <label>R2 restant<input name="r2" type="number" min="0" step="any" value="0"></label>
 </div>
 <p class="sub" style="margin:4px 0 0">Exemple : 4 R1 et 2 R2 par boîte. La quantité compte les boîtes fermées. À la réception d’une boîte, les R1/R2 sont ajoutés par « Ouvrir une boîte ».</p></div>
+<div class="f" id="oprow"><span>Boîte ouverte : stabilité et contrôle (facultatif)</span>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:4px">
+<label>Boîte ouverte le<input name="opened" type="date"></label>
+<label>Stabilité après ouverture (jours)<input name="stab" type="number" min="0" max="365" step="1" value="0"></label>
+<label>Dernier lot QC / calibration<input name="qclot" maxlength="60" placeholder="ex. QC-2026-18"></label>
+<label>Date du QC<input name="qcdate" type="date"></label>
+</div>
+<p class="sub" style="margin:4px 0 0">Le stock fermé reste la quantité principale. La boîte ouverte et son contenu sont comptés à part. La limite d’usage d’une boîte ouverte = date d’ouverture + stabilité. Le dernier lot QC / calibration sert de référence pour le contrôle.</p></div>
 <div class="f" id="invrow"><span>Photo de la facture (facultatif)</span><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px"><button type="button" id="invpick">Choisir une photo</button><button type="button" id="invclear" hidden>Retirer la photo</button><span class="sub" id="invname"></span></div><img id="invprev" alt="Aperçu de la facture" hidden><p class="sub" style="margin:4px 0 0">Gardez la photo du bon de livraison ou de la facture. Si un produit pose un problème, ouvrez la fiche et regardez la facture.</p><input id="invfile" type="file" accept="image/*" hidden></div>
 <div class="err f" id="fe"></div>
 <div class="act"><button type="button" data-close>Annuler</button><button class="p">Enregistrer</button></div></form></dialog>
@@ -651,7 +663,7 @@ async function refresh(){
   (P&&R)?pages(()=>sb.from("move_prices").select("move_id,price").order("move_id"),5):[],
   me.role==="owner"?pages(()=>sb.from("members").select("*").order("created_at")):[]]);
  const pm={};prices.forEach(p=>pm[p.item_id]=+p.price);const mp={};mprices.forEach(x=>mp[x.move_id]=+x.price);
- S.items=items.map(i=>({id:i.id,name:i.name,cat:i.cat||"",lot:i.lot||"",code:i.code||"",qty:+i.qty,unit:i.unit,min:+i.min_qty,exp:i.exp||"",loc:i.loc||"",machine:i.machine||"",photo:i.photo||"",r1:+i.r1||0,r2:+i.r2||0,r1box:+i.r1_box||0,r2box:+i.r2_box||0,price:pm[i.id]??0}));
+ S.items=items.map(i=>({id:i.id,name:i.name,cat:i.cat||"",lot:i.lot||"",code:i.code||"",qty:+i.qty,unit:i.unit,min:+i.min_qty,exp:i.exp||"",loc:i.loc||"",machine:i.machine||"",photo:i.photo||"",r1:+i.r1||0,r2:+i.r2||0,r1box:+i.r1_box||0,r2box:+i.r2_box||0,opened:i.opened_at||"",stab:+i.stab_days||0,qclot:i.qc_lot||"",qcdate:i.qc_date||"",price:pm[i.id]??0}));
  S.moves=moves.map(m=>({mid:m.id,t:Date.parse(m.created_at),id:m.item_id,name:m.item_name,type:m.type,qty:+m.qty,price:mp[m.id]??0,by:m.by_name||""}));
  S.members=members;
  $("sync").textContent="Synchronisé "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
@@ -749,27 +761,40 @@ $("hrep").onclick=()=>go(can("reports")?"t-rep":"t-stock");
 $("gq").oninput=()=>{$("q").value=$("gq").value;if(tab!=="t-stock")go("t-stock");else renderStock()};
 
 /* une ligne par réactif : les lots du même réactif sont groupés */
+/* boite ouverte : contenu en cours, limite de stabilite, dernier QC */
+function frd(s){return s?new Date(s+"T00:00:00").toLocaleDateString("fr-FR"):""}
+function addDays(s,n){const d=new Date(s+"T00:00:00");d.setDate(d.getDate()+n);return ymd(d.getTime())}
+function inUse(i){return (+i.r1||0)>0||(+i.r2||0)>0}
+function openInfo(i){
+ if(!inUse(i))return null;
+ const lim=i.opened&&+i.stab>0?addDays(i.opened,+i.stab):"";
+ const left=lim?Math.round((Date.parse(lim)-Date.parse(ymd(Date.now())))/864e5):null;
+ return {limit:lim,left,state:!lim?"":left<0?"exp":left<=30?"soon":"ok"}}
+function opErr(er){if(er&&/PGRST20[24]|42703/.test(er.code))return"Exécutez la mise à jour SQL (boîte ouverte / QC).";return friendly(er)}
 function rgBase(n){return String(n).split("·")[0].replace(/\s*[—–-]?\s*R1\s*[:×].*$/i,"").trim()}
 function rgKey(n){return rgBase(n).toLowerCase().replace(/\s+/g," ").trim()}
 const openGroups=new Set();
 function stockTr(i,ind,M,P){const s=status(i);
- const nm=ind?`<b>Lot ${esc(i.lot)||"—"}</b><div class="sub">${esc(i.code)||"—"}${i.loc?" · "+esc(i.loc):""}${rgSub(i)}</div>`:`<b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}${i.loc?" · "+esc(i.loc):""}</div>`;
+ const nm=ind?`<b>Lot ${esc(i.lot)||"—"}</b><div class="sub">${esc(i.code)||"—"}${i.loc?" · "+esc(i.loc):""}</div>`:`<b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}${i.loc?" · "+esc(i.loc):""}</div>`;
+ const oi=openInfo(i);
  return`<tr${ind?' class="gdet" data-g="'+esc(ind)+'"'+(openGroups.has(ind)?"":" hidden"):""}><td data-l="Article">${ind?'<span class="gtree" aria-hidden="true">↳</span> ':''}<span>${nm}</span></td><td data-l="Machine">${esc(i.machine)||"—"}</td>
-<td data-l="Quantité"><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span>${esc(i.qty)} ${esc(i.unit)}${rgSub(i)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div><div class="sub">Seuil ${esc(i.min)}</div></td>${P?`<td data-l="Prix">${fmt(i.price)}</td>`:""}<td data-l="Péremption">${esc(i.exp)||"—"}</td><td data-l="État"><span class="tag ${s[2]}">${s[1]}</span></td>
+<td data-l="Quantité"><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span title="Boîtes fermées (réserve)">${esc(i.qty)} ${esc(i.unit)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div><div class="sub">Fermé · seuil ${esc(i.min)}</div>${hasRg(i)?`<div class="sub">${rgSub(i)}</div>`:""}</td>${P?`<td data-l="Prix">${fmt(i.price)}</td>`:""}<td data-l="Péremption">${esc(i.exp)||"—"}</td><td data-l="État"><span class="tag ${s[2]}">${s[1]}</span>${oi&&oi.state&&oi.state!=="ok"?`<div class="sub"><span class="tag ${oi.state==="exp"?"bad":"warn"}" title="Boîte ouverte le ${frd(i.opened)} · stabilité ${+i.stab} j">${oi.state==="exp"?"Ouverte : dépassée":"Ouverte ≤ 30 j"}</span></div>`:""}</td>
 <td data-l="" style="white-space:nowrap">${M&&hasRg(i)?`<button class="sm" data-a="rg" data-id="${esc(i.id)}" title="Utiliser R1 / R2" aria-label="Utiliser R1 ou R2">🧪</button> `:""}<button class="sm" data-a="inv" data-id="${esc(i.id)}" title="Voir ou ajouter la facture" aria-label="Voir la facture">🧾 Facture</button> ${i.code?`<button class="sm" data-a="bc" data-id="${esc(i.id)}" title="Imprimer le code-barres" aria-label="Imprimer le code-barres">🏷️</button> `:""}${can("edit")?`<button class="sm" data-a="edit" data-id="${esc(i.id)}">Modifier</button> `:""}${can("del")?`<button class="sm" data-a="del" data-id="${esc(i.id)}">Supprimer</button>`:""}</td></tr>`}
 function renderStock(){const P=can("prices"),q=$("q").value.toLowerCase(),c=$("cat").value,mc=$("mach").value,low=lowItems();
  const ms=[...new Set(S.items.map(i=>i.machine).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
  $("mach").innerHTML='<option value="">Toutes machines</option>'+ms.map(m=>`<option ${m===mc?"selected":""}>${esc(m)}</option>`).join("");
  $("mlist").innerHTML=ms.map(m=>`<option value="${esc(m)}">`).join("");
- const cnt={all:S.items.length,low:low.length,soon:0,exp:0};
+ const cnt={all:S.items.length,low:low.length,soon:0,exp:0,use:S.items.filter(inUse).length};
  S.items.forEach(i=>{const s=status(i)[0];if(s==="soon")cnt.soon++;if(s==="exp")cnt.exp++});
+ const opn=S.items.filter(i=>{const o=openInfo(i);return o&&(o.state==="exp"||o.state==="soon")});
  let h="";if(low.length)h=`<div class="alert"><b>Stock bas :</b> ${low.map(i=>esc(i.name)+" ("+esc(i.qty)+" "+esc(i.unit)+")").join(", ")}</div>`;
+ if(opn.length)h+=`<div class="alert"><b>Boîte ouverte — contrôle :</b> ${opn.map(i=>{const o=openInfo(i);return esc(rgBase(i.name))+(o.state==="exp"?" (limite dépassée le "+frd(o.limit)+")":" (limite le "+frd(o.limit)+")")}).join(", ")}</div>`;
  if("Notification"in window&&Notification.permission==="default")h+='<button id="nbtn" style="margin-bottom:10px">Activer les notifications</button>';
  $("alerts").innerHTML=h;
- const defs=[["","Articles",cnt.all],["low","Stock bas / rupture",cnt.low],["soon","Péremption &lt; 30 j",cnt.soon],["exp","Périmés",cnt.exp]];
+ const defs=[["","Articles",cnt.all],["low","Stock bas / rupture",cnt.low],["soon","Péremption &lt; 30 j",cnt.soon],["exp","Périmés",cnt.exp],["use","Boîte ouverte",cnt.use]];
  $("stats").innerHTML=defs.map(d=>`<button class="stat ${filter===d[0]?"on":""}" data-f="${d[0]}"><b>${d[2]}</b><span>${d[1]}</span></button>`).join("");
  $("th").innerHTML="<tr><th>Article</th><th>Machine</th><th>Quantité</th>"+(P?"<th>Prix</th>":"")+"<th>Péremption</th><th>État</th><th></th></tr>";
- const list=S.items.filter(i=>{const s=status(i)[0];if(filter==="low"&&!(s==="low"||s==="out"))return false;if(filter&&filter!=="low"&&s!==filter)return false;if(c&&i.cat!==c)return false;if(mc&&i.machine!==mc)return false;return !q||[i.name,i.lot,i.loc,i.code,i.machine].join(" ").toLowerCase().includes(q)});
+ const list=S.items.filter(i=>{const s=status(i)[0];if(filter==="use")return inUse(i);if(filter==="low"&&!(s==="low"||s==="out"))return false;if(filter&&filter!=="low"&&s!==filter)return false;if(c&&i.cat!==c)return false;if(mc&&i.machine!==mc)return false;return !q||[i.name,i.lot,i.loc,i.code,i.machine].join(" ").toLowerCase().includes(q)});
  lastList=list;
  $("stockmeta").textContent=list.length+" article"+(list.length>1?"s":"")+" affiché"+(list.length>1?"s":"")+(filter||q||c||mc?" (filtré)":"");
  const M=can("move"),order={exp:0,out:1,low:2,soon:3,ok:4},groups=new Map();
@@ -781,7 +806,8 @@ function renderStock(){const P=can("prices"),q=$("q").value.toLowerCase(),c=$("c
   const tot=arr.reduce((a,i)=>a+(+i.qty||0),0),pr=arr.reduce((a,i)=>a+(+i.price||0),0);
   const ex=arr.map(i=>i.exp).filter(Boolean).sort()[0]||"";
   const w=arr.map(i=>status(i)).sort((a,b)=>order[a[0]]-order[b[0]])[0];
-  html+=`<tr class="grow" data-g="${esc(k)}"><td data-l="Article"><span><span class="caret" aria-hidden="true">${open?"▾":"▸"}</span><b>${esc(rgBase(arr[0].name))}</b> <span class="gc">${arr.length} lots</span><div class="sub">${arr.map(i=>esc(i.lot)||"—").join(" · ")}</div></span></td><td data-l="Machine">${esc(arr[0].machine)||"—"}</td><td data-l="Quantité"><span><b>${tot}</b> ${esc(arr[0].unit)}</span><div class="sub">Total des lots</div></td>${P?`<td data-l="Prix">${fmt(pr)}</td>`:""}<td data-l="Péremption">${esc(ex)||"—"}</td><td data-l="État"><span class="tag ${w[2]}">${w[1]}</span></td><td data-l=""><button class="sm" data-g="${esc(k)}">${open?"Réduire":"Les "+arr.length+" lots"}</button></td></tr>`;
+  const nUse=arr.filter(inUse).length;
+  html+=`<tr class="grow" data-g="${esc(k)}"><td data-l="Article"><span><span class="caret" aria-hidden="true">${open?"▾":"▸"}</span><b>${esc(rgBase(arr[0].name))}</b> <span class="gc">${arr.length} lots</span>${nUse?` <span class="gc">${nUse} en cours</span>`:""}<div class="sub">${arr.map(i=>esc(i.lot)||"—").join(" · ")}</div></span></td><td data-l="Machine">${esc(arr[0].machine)||"—"}</td><td data-l="Quantité"><span><b>${tot}</b> ${esc(arr[0].unit)}</span><div class="sub">Total des lots</div></td>${P?`<td data-l="Prix">${fmt(pr)}</td>`:""}<td data-l="Péremption">${esc(ex)||"—"}</td><td data-l="État"><span class="tag ${w[2]}">${w[1]}</span></td><td data-l=""><button class="sm" data-g="${esc(k)}">${open?"Réduire":"Les "+arr.length+" lots"}</button></td></tr>`;
   arr.forEach(i=>{html+=stockTr(i,k,M,P)});
  });
  $("rows").innerHTML=html;
@@ -792,7 +818,7 @@ function renderMach(){const M=can("move"),g={};
  const keys=Object.keys(g).sort((a,b)=>a==="Sans machine"?1:b==="Sans machine"?-1:a.localeCompare(b));
  $("machwrap").innerHTML=keys.length?keys.map(k=>{const arr=g[k],lows=arr.filter(i=>{const s=status(i)[0];return s!=="ok"}).length;
   return`<div class="box mg"><h2><span>${esc(k)}</span><span class="sub">${arr.length} article${arr.length>1?"s":""}${lows?" · "+lows+" à surveiller":""}</span></h2>`+arr.map(i=>{const s=status(i);
-  return`<div class="mrow"><div><b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}${rgSub(i)}</div></div><div class="r"><span class="tag ${s[2]}">${s[1]}</span><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span><b>${esc(i.qty)}</b> ${esc(i.unit)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div></div></div>`}).join("")+`</div>`}).join(""):'<div class="empty">Aucun article.</div>'}
+  return`<div class="mrow"><div><b>${esc(i.name)}</b><div class="sub">Lot ${esc(i.lot)||"—"}${i.code?" · "+esc(i.code):""}${rgSub(i)?" · "+rgSub(i):""}</div></div><div class="r"><span class="tag ${s[2]}">${s[1]}</span><div class="qty">${M?`<button class="sm" data-a="out" data-id="${esc(i.id)}" aria-label="Sortie">−</button>`:""}<span><b>${esc(i.qty)}</b> ${esc(i.unit)}</span>${M?`<button class="sm" data-a="in" data-id="${esc(i.id)}" aria-label="Entrée">+</button>`:""}</div></div></div>`}).join("")+`</div>`}).join(""):'<div class="empty">Aucun article.</div>'}
 
 /* ---- demande de stock (bon de commande) ---- */
 let REQ={};
@@ -850,7 +876,8 @@ $("mf").t.onchange=e=>{$("mpl").hidden=!(can("prices")&&e.target.value==="in")};
 /* ---- réactifs R1 / R2 : une boîte de Lipase = 4 R1 et 2 R2 ---- */
 let rgId=null;
 function hasRg(i){return !!(i&&(+i.r1box>0||+i.r2box>0||+i.r1>0||+i.r2>0))}
-function rgSub(i){if(!hasRg(i))return"";return `<div class="sub">${+i.r1||0} R1 · ${+i.r2||0} R2</div>`}
+function rgSub(i){if(!hasRg(i))return"";const o=openInfo(i);
+ return `En cours : ${inUse(i)?`<b>${+i.r1||0} R1 · ${+i.r2||0} R2</b>`:"aucun R1/R2"}${o&&o.limit?` · limite ${frd(o.limit)}`:+""}${i.qclot?" · "+esc(i.qclot):""}`}
 function rgErr(er){
  if(er&&/PGRST20[24]|42703|42883/.test(er.code))return"Les R1/R2 ne sont pas encore activés dans la base : exécutez la mise à jour SQL (R1/R2).";
  return friendly(er)}
@@ -869,6 +896,7 @@ function rgMove(part){
  $("rde").textContent="";
  busy(null,async()=>{try{
   const{data,error}=await sb.rpc("use_reagent",{_item:rgId,_part:part});if(error)throw error;
+  if(part==="box"){const it=S.items.find(x=>x.id===rgId);if(it&&!it.opened){try{await sb.from("items").update({opened_at:ymd(Date.now())}).eq("id",rgId)}catch(e){console.warn("opened_at",e)}}}
   await refresh();drawReagent();render();
   toast(part==="box"?"Boîte ouverte : "+data.r1+" R1, "+data.r2+" R2":part==="r1"?"R1 utilisé : reste "+data.r1+" R1":"R2 utilisé : reste "+data.r2+" R2");
  }catch(er){$("rde").textContent=rgErr(er)}})}
@@ -919,6 +947,7 @@ function suggestCode(avoid){
 }
 $("codesug").onclick=()=>{const f=$("f");f.code.value=suggestCode(f.code.value);f.code.focus()};
 function openItem(i){editId=i?i.id:null;const f=$("f");f.reset();$("fe").textContent="";f.cat.innerHTML=CATS.map(c=>`<option>${c}</option>`).join("");
+ f.opened.value=i?i.opened||"":"";f.stab.value=i?i.stab||0:0;f.qclot.value=i?i.qclot||"":"";f.qcdate.value=i?i.qcdate||"":"";
  $("codelist").innerHTML=S.items.filter(x=>x.code).slice(0,300).map(x=>`<option value="${esc(x.code)}">${esc(x.name)}</option>`).join("");
  if(i)["name","cat","lot","code","qty","unit","min","price","exp","loc","machine"].forEach(k=>f[k].value=i[k]??"");
  if(!i)f.code.value=suggestCode();
@@ -929,7 +958,8 @@ $("add").onclick=()=>openItem();
 $("f").onsubmit=e=>{e.preventDefault();const f=e.target;
  const o={name:f.name.value.trim(),cat:f.cat.value,lot:f.lot.value.trim(),code:f.code.value.trim(),qty:+f.qty.value,unit:f.unit.value.trim()||"pcs",min:+f.min.value||0,exp:f.exp.value,loc:f.loc.value.trim(),machine:f.machine.value.trim(),price:+f.price.value||0};
  if(!o.name)return;
- const rg={r1box:+f.r1box.value||0,r2box:+f.r2box.value||0,r1:+f.r1.value||0,r2:+f.r2.value||0};
+   const rg={r1box:+f.r1box.value||0,r2box:+f.r2box.value||0,r1:+f.r1.value||0,r2:+f.r2.value||0};
+  const op={opened_at:f.opened.value||null,stab_days:+f.stab.value||0,qc_lot:f.qclot.value.trim(),qc_date:f.qcdate.value||null};
  busy(f.querySelector("button.p"),async()=>{
   let id=editId,warn="";
   try{
@@ -946,6 +976,10 @@ $("f").onsubmit=e=>{e.preventDefault();const f=e.target;
   if(id&&(rg.r1||rg.r2||rg.r1box||rg.r2box||old.r1||old.r2||old.r1box||old.r2box)){
    try{const{error}=await sb.from("items").update({r1:rg.r1,r2:rg.r2,r1_box:rg.r1box,r2_box:rg.r2box}).eq("id",id);if(error)throw error}
    catch(er3){console.warn("r1r2",er3);warn="Les R1/R2 n’ont pas été sauvegardés. "+rgErr(er3)+" "}
+  }
+  if(id&&(op.opened_at||op.stab_days||op.qc_lot||op.qc_date||old.opened||old.stab||old.qclot)){
+   try{const{error}=await sb.from("items").update({opened_at:op.opened_at,stab_days:op.stab_days,qc_lot:op.qc_lot,qc_date:op.qc_date}).eq("id",id);if(error)throw error}
+   catch(er4){console.warn("open",er4);warn+="Les infos de boîte ouverte / QC n’ont pas été sauvegardées. "+opErr(er4)+" "}
   }
   if(pendingInv!==undefined){
    if(id){try{const how=await saveInv(id,pendingInv);if(how==="local")warn="La photo de facture est gardée sur cet appareil. "}catch(er2){console.warn("photo",er2);warn="La photo n’a pas été sauvegardée. "+invErr(er2)}}

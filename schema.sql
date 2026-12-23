@@ -46,6 +46,10 @@ create table public.items (
   r2      numeric not null default 0 check (r2 >= 0),     -- R2 restants dans la boite ouverte
   r1_box  numeric not null default 0 check (r1_box >= 0), -- R1 dans une boite fermee
   r2_box  numeric not null default 0 check (r2_box >= 0), -- R2 dans une boite fermee
+  opened_at  date,   -- date d'ouverture de la boite en cours
+  stab_days  int not null default 0 check (stab_days between 0 and 365), -- stabilite apres ouverture
+  qc_lot     text check (char_length(qc_lot) <= 60),  -- dernier lot QC / calibration
+  qc_date    date,   -- date du dernier QC / calibration
   created_at  timestamptz not null default now()
 );
 create index items_lab_idx on public.items (lab_id);
@@ -157,7 +161,8 @@ grant select on public.labs to authenticated;
 grant update (name, cur) on public.labs to authenticated;
 grant select on public.members to authenticated;
 grant select, delete on public.items to authenticated;
-grant update (name, cat, lot, code, qty, unit, min_qty, exp, loc, machine, photo, r1, r2, r1_box, r2_box) on public.items to authenticated;
+grant update (name, cat, lot, code, qty, unit, min_qty, exp, loc, machine, photo, r1, r2, r1_box, r2_box,
+              opened_at, stab_days, qc_lot, qc_date) on public.items to authenticated;
 grant select, insert, update on public.item_prices to authenticated;
 grant select on public.moves to authenticated;
 grant select on public.move_prices to authenticated;
@@ -599,3 +604,14 @@ begin
 end $$;
 revoke all on function public.create_code(text, int, text) from public, anon;
 grant execute on function public.create_code(text, int, text) to authenticated;
+
+-- =====================================================================
+-- Mise a jour : boite ouverte (in-use) et controle QC / calibration.
+-- A coller seul dans SQL Editor si la base existe deja, puis appuyer sur Run.
+-- =====================================================================
+
+alter table public.items add column if not exists opened_at date;
+alter table public.items add column if not exists stab_days int not null default 0;
+alter table public.items add column if not exists qc_lot    text;
+alter table public.items add column if not exists qc_date   date;
+grant update (opened_at, stab_days, qc_lot, qc_date) on public.items to authenticated;
