@@ -790,7 +790,10 @@ function renderStock(){const P=can("prices"),q=$("q").value.toLowerCase(),c=$("c
  const cnt={all:S.items.length,low:low.length,soon:0,exp:0,use:S.items.filter(inUse).length};
  S.items.forEach(i=>{const s=status(i)[0];if(s==="soon")cnt.soon++;if(s==="exp")cnt.exp++});
  const opn=S.items.filter(i=>{const o=openInfo(i);return o&&(o.state==="exp"||o.state==="soon")});
- let h="";if(low.length)h=`<div class="alert"><b>Stock bas :</b> ${low.map(i=>esc(i.name)+" ("+esc(i.qty)+" "+esc(i.unit)+")").join(", ")}</div>`;
+ const kits=S.items.filter(kitDone),lowR=low.filter(i=>!kitDone(i));
+ let h="";
+ if(kits.length)h+=`<div class="alert"><b>Kit terminé — à commander :</b> ${kits.map(i=>esc(rgBase(i.name))||esc(i.name)).join(", ")}</div>`;
+ if(lowR.length)h+=`<div class="alert"><b>Stock bas :</b> ${lowR.map(i=>esc(i.name)+" ("+esc(i.qty)+" "+esc(i.unit)+")").join(", ")}</div>`;
  if(opn.length)h+=`<div class="alert"><b>Pack ouvert — contrôle :</b> ${opn.map(i=>{const o=openInfo(i);return esc(rgBase(i.name))+(o.state==="exp"?" (limite dépassée le "+frd(o.limit)+")":" (limite le "+frd(o.limit)+")")}).join(", ")}</div>`;
  if("Notification"in window&&Notification.permission==="default")h+='<button id="nbtn" style="margin-bottom:10px">Activer les notifications</button>';
  $("alerts").innerHTML=h;
@@ -879,6 +882,8 @@ $("mf").t.onchange=e=>{$("mpl").hidden=!(can("prices")&&e.target.value==="in")};
 /* ---- réactifs R1 / R2 : une boîte de Lipase = 4 R1 et 2 R2 ---- */
 let rgId=null;
 function hasRg(i){return !!(i&&(+i.r1box>0||+i.r2box>0||+i.r1>0||+i.r2>0))}
+/* Kit fini : plus de R1, plus de R2 et aucune boîte fermée. */
+function kitDone(i){return hasRg(i)&&(+i.qty||0)<1&&(+i.r1||0)<=0&&(+i.r2||0)<=0}
 function rgSub(i){if(!hasRg(i)&&!openQty(i))return"";const o=openInfo(i),seg=[];
  if(hasRg(i))seg.push((+i.r1||0)||(+i.r2||0)?`<b>${+i.r1||0} R1 · ${+i.r2||0} R2</b>`:(+i.qty||0)<1?"<b>Kit terminé</b>":"aucun R1/R2");
  if(openQty(i)>0)seg.push(`<b>${openQty(i)} ${esc(i.unit)}</b>`);
