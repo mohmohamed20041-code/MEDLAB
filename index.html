@@ -275,6 +275,23 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 }
 .header-hide{display:none}
 </style>
+<style id="polish">
+@media screen{
+ #t-stock td[data-l=""]{white-space:normal!important}
+ #t-stock td[data-l=""] button{margin:2px 4px 2px 0}
+ #t-stock td[data-l=""]{min-width:240px}
+}
+@media screen and (max-width:640px){
+ .stats{display:flex!important;overflow-x:auto;gap:8px!important;scrollbar-width:none;padding-bottom:2px}
+ .stats::-webkit-scrollbar{display:none}
+ .stat{flex:none;display:flex!important;align-items:baseline;gap:8px;padding:8px 14px!important;border-radius:999px!important;box-shadow:none!important}
+ .stat b{display:inline!important;font-size:17px!important}
+ #alerts .alert{padding:9px 12px;font-size:14px;margin-bottom:8px}
+ #nbtn{display:none}
+ .sbar select{flex:1 1 calc(50% - 8px)!important;width:auto!important;min-width:0}
+ .sact button{flex:1 1 auto;padding:8px 10px;font-size:14px}
+}
+</style>
 </head>
 <body>
 <div id="boot" class="authw"><p class="sub">Chargement…</p></div>
@@ -412,7 +429,6 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 <h2 style="margin:0">Abonnement</h2>
 <p class="sub" id="subline" style="margin:0">—</p>
 <p class="sub" style="margin:0">Les codes d’un mois ou d’un an arrivent par e-mail. Demandez-les depuis l’écran de connexion.</p>
-<p class="sub" style="margin:0">Le code <b>MEDLAB-2026</b> est illimité : il donne un abonnement sans date de fin.</p>
 </div></div>
 <div class="box" id="setlab" style="max-width:520px"><div style="display:grid;gap:10px">
 <label>Nom du laboratoire<input id="sname"></label>
@@ -428,13 +444,6 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 <div class="act" style="justify-content:flex-start"><button class="p" id="codeadd">Créer un code</button></div>
 <div id="coderes" hidden><p class="sub" style="margin:0">Code créé. Envoyez-le au client.</p><span style="display:flex;gap:6px"><input id="codeout" readonly><button type="button" id="codecopy">Copier</button></span></div>
 <div class="err" id="codee"></div></div></div>
-<div class="box" style="max-width:520px;margin-top:12px"><div style="display:grid;gap:10px">
-<h2 style="margin:0">Code d’inscription</h2>
-<p class="sub" style="margin:0">Les clients entrent ce code seulement pour créer un nouveau laboratoire. À la connexion, le code n’est plus demandé. Donnez-le après le paiement. Le code actuel s’affiche ici.</p>
-<label>Code en cours<span style="display:flex;gap:6px"><input id="icod" readonly><button type="button" id="icopy">Copier</button></span></label>
-<label>Nouveau code<input id="icnew" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="4 caractères minimum"></label>
-<div class="act" style="justify-content:flex-start"><button class="p" id="isave">Changer le code</button></div>
-<div class="err" id="ise"></div></div></div>
 <div class="box" id="setdb" style="max-width:520px;margin-top:12px"><div style="display:grid;gap:10px">
 <h2 style="margin:0">Contrôle de la base</h2>
 <p class="sub" style="margin:0">Liste les colonnes et les fonctions du pack ouvert et des R1 / R2. Si une ligne dit « manque », collez <b>pack-setup.sql</b> dans Supabase → SQL Editor, puis appuyez sur Run.</p>
@@ -531,10 +540,9 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 const SB_URL="https://aahfpustlmdciwgtktak.supabase.co";
 const SB_KEY="sb_publishable_kcu70zW9cIffocKapnG5Nw_HQK1VL1p";
 const CATS=["Réactif","Consommable","Verrerie","Tube / prélèvement","Équipement","Autre"];
-const CODES=["MEDLAB-2026"];
-let ACTIVE_CODE="";
-async function loadCode(){try{const r=await fetch(SB_URL+"/rest/v1/app_codes?select=code&id=eq.1",{headers:{apikey:SB_KEY}});if(!r.ok)return;const a=await r.json();if(a[0]&&a[0].code)ACTIVE_CODE=String(a[0].code).trim().toUpperCase()}catch(e){}}
-const codeOk=c=>!!c&&(ACTIVE_CODE?c===ACTIVE_CODE:CODES.includes(c));
+let ADMIN=null; /* true = administrateur de la plateforme ; "old" = base pas encore mise à jour */
+async function loadAdmin(){try{const{data,error}=await sb.rpc("is_platform_admin");ADMIN=error?"old":data===true}catch(e){ADMIN="old"}applyAdminUi()}
+function applyAdminUi(){const show=ADMIN==="old"?can("prices"):ADMIN===true;$("setcodes").hidden=!show}
 const SVC_PHONE="+213540630996";
 const MAIL_URL=SB_URL+"/functions/v1/mail";
 let SUB=null,lastCodeErr=false;
@@ -547,10 +555,7 @@ async function applyCode(c){
  if(r&&r.error){
   const m=String(r.error.message||r.error||"");
   if(!/redeem_code|schema cache|Could not find|does not exist/i.test(m)){lastCodeErr=true;throw r.error}
-  await loadCode();
-  if(!codeOk(c))fail("Code d’inscription incorrect. Demandez-le au service WhatsApp "+SVC_PHONE+".");
-  try{localStorage.setItem("inscode",c)}catch(e){}
-  lastCodeErr=false;return;
+  fail("L’activation des codes est indisponible pour le moment. Écrivez au service WhatsApp "+SVC_PHONE+".");
  }
  const d=(r&&r.data)||{};
  if(!d.ok){if(d.reason==="used")fail("Ce code est déjà utilisé par un autre laboratoire.");fail("Code d’inscription incorrect ou déjà utilisé. Demandez-le au service WhatsApp "+SVC_PHONE+".")}
@@ -662,16 +667,21 @@ async function loadAll(){
  me={id:session.user.id,email:session.user.email,role:mem.role,name:mem.name,perms:mem.perms||{}};
  LAB={id:mem.lab_id,name:mem.labs.name};S.cur=mem.labs.cur;
  await refresh();enter()}
+const ITEM_COLS="id,lab_id,name,cat,lot,code,qty,unit,min_qty,exp,loc,machine,r1,r2,r1_box,r2_box,opened_at,open_qty,stab_days,qc_lot,qc_date,has_photo";
+let LIGHT=true; /* false tant que la colonne has_photo n’existe pas dans la base */
+async function fetchItems(){
+ if(LIGHT){try{return await pages(()=>sb.from("items").select(ITEM_COLS).order("name").order("id"))}catch(e){if(e&&/has_photo|opened_at|open_qty|stab_days|qc_lot|qc_date|42703/.test(String(e.code||"")+" "+String(e.message||""))){LIGHT=false}else throw e}}
+ return pages(()=>sb.from("items").select("*").order("name").order("id"))}
 async function refresh(){
  const P=can("prices"),R=can("reports");
  const[items,prices,moves,mprices,members]=await Promise.all([
-  pages(()=>sb.from("items").select("*").order("name").order("id")),
+  fetchItems(),
   P?pages(()=>sb.from("item_prices").select("item_id,price").order("item_id")):[],
   R?pages(()=>sb.from("moves").select("*").order("created_at",{ascending:false}).order("id"),5):[],
   (P&&R)?pages(()=>sb.from("move_prices").select("move_id,price").order("move_id"),5):[],
   me.role==="owner"?pages(()=>sb.from("members").select("*").order("created_at")):[]]);
  const pm={};prices.forEach(p=>pm[p.item_id]=+p.price);const mp={};mprices.forEach(x=>mp[x.move_id]=+x.price);
- S.items=items.map(i=>({id:i.id,name:i.name,cat:i.cat||"",lot:i.lot||"",code:i.code||"",qty:+i.qty,unit:i.unit,min:+i.min_qty,exp:i.exp||"",loc:i.loc||"",machine:i.machine||"",photo:i.photo||"",r1:+i.r1||0,r2:+i.r2||0,r1box:+i.r1_box||0,r2box:+i.r2_box||0,opened:i.opened_at||"",stab:+i.stab_days||0,qclot:i.qc_lot||"",qcdate:i.qc_date||"",open:+i.open_qty||0,price:pm[i.id]??0}));
+ S.items=items.map(i=>({id:i.id,name:i.name,cat:i.cat||"",lot:i.lot||"",code:i.code||"",qty:+i.qty,unit:i.unit,min:+i.min_qty,exp:i.exp||"",loc:i.loc||"",machine:i.machine||"",photo:i.photo||"",hasPhoto:!!(i.has_photo||i.photo),r1:+i.r1||0,r2:+i.r2||0,r1box:+i.r1_box||0,r2box:+i.r2_box||0,opened:i.opened_at||"",stab:+i.stab_days||0,qclot:i.qc_lot||"",qcdate:i.qc_date||"",open:+i.open_qty||0,price:pm[i.id]??0}));
  S.moves=moves.map(m=>({mid:m.id,t:Date.parse(m.created_at),id:m.item_id,name:m.item_name,type:m.type,qty:+m.qty,price:mp[m.id]??0,by:m.by_name||""}));
  S.members=members;
  $("sync").textContent="Synchronisé "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
@@ -689,7 +699,7 @@ function enter(){$("boot").hidden=true;$("auth").hidden=true;$("app").hidden=fal
  const tabs=groups.flatMap(g=>g[1]).map(t=>[t[0],t[2]]);
  $("nav").innerHTML=groups.map(g=>`<div class="nvg">${g[0]}</div>`+g[1].map(t=>`<button data-t="${t[0]}" title="${t[2]}"><span aria-hidden="true">${t[1]}</span><span>${t[2]}</span></button>`).join("")).join("");
  $("cat").innerHTML='<option value="">Toutes catégories</option>'+CATS.map(c=>`<option>${c}</option>`).join("");
- $("add").hidden=!can("add");$("csvimp").hidden=!can("add");$("pl").hidden=!can("prices");$("setlab").hidden=me.role!=="owner";$("setcodes").hidden=!can("prices");
+ $("add").hidden=!can("add");$("csvimp").hidden=!can("add");$("pl").hidden=!can("prices");$("setlab").hidden=me.role!=="owner";loadAdmin();
  if(!tabs.some(t=>t[0]===tab))tab="t-home";go(tab)}
 function go(t){tab=t;["t-home","t-stock","t-mach","t-req","t-srep","t-rep","t-usr","t-set"].forEach(s=>$(s).hidden=s!==t);
  [...$("nav").querySelectorAll("button")].forEach(b=>b.classList.toggle("on",b.dataset.t===t));
@@ -1008,6 +1018,10 @@ function openItem(i){editId=i?i.id:null;const f=$("f");f.reset();$("fe").textCon
  if(!i)f.code.value=suggestCode();
  f.r1box.value=i?i.r1box||0:0;f.r2box.value=i?i.r2box||0:0;f.r1.value=i?i.r1||0:0;f.r2.value=i?i.r2||0:0;
  pendingInv=undefined;invPreview(i?i.photo||"":"",i&&i.photo?"Photo déjà enregistrée":"");
+ if(i&&i.hasPhoto&&!i.photo){const pid=i.id;$("invname").textContent="Chargement de la photo…";
+  sb.from("items").select("photo").eq("id",pid).maybeSingle().then(({data})=>{
+   if(editId!==pid)return;
+   if(data&&data.photo){i.photo=data.photo;if(pendingInv===undefined)invPreview(data.photo,"Photo déjà enregistrée")}else $("invname").textContent=""})}
  $("dlg").showModal()}
 $("add").onclick=()=>openItem();
 $("f").onsubmit=e=>{e.preventDefault();const f=e.target;
@@ -1297,7 +1311,7 @@ async function saveInv(id,data){
  try{
   const{error}=await sb.from("items").update({photo:data||null}).eq("id",id);if(error)throw error;
   await invLocalSet(id,"");
-  const it=S.items.find(x=>x.id===id);if(it)it.photo=data||"";
+  const it=S.items.find(x=>x.id===id);if(it){it.photo=data||"";it.hasPhoto=!!data}
   return"db";
  }catch(er){
   if(er&&(er.code==="PGRST204"||er.code==="42703")){
@@ -1492,16 +1506,9 @@ async function dbCheck(){
   +`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${rows.map(r=>`<span style="display:inline-flex;align-items:center;gap:4px"><span class="tag ${r[1]?"ok":"bad"}">${r[1]?"OK":"manque"}</span><span class="sub">${esc(r[0])} · ${r[2]}</span></span>`).join("")}</div>`;
 }
 $("dbcheckbtn").onclick=()=>dbCheck();
-function renderSet(){$("sname").value=LAB.name;$("cur").value=S.cur||"";$("se").textContent="";$("ise").textContent="";$("subline").textContent=subText();$("icod").value=ACTIVE_CODE||CODES[0];
+function renderSet(){$("sname").value=LAB.name;$("cur").value=S.cur||"";$("se").textContent="";$("subline").textContent=subText();
  loadSub().then(()=>{if(tab==="t-set")$("subline").textContent=subText()});
- loadCode().then(()=>{if(tab==="t-set")$("icod").value=ACTIVE_CODE||CODES[0]});dbCheck()}
-$("icopy").onclick=async()=>{try{await navigator.clipboard.writeText($("icod").value);toast("Code copié")}catch(e){$("icod").select();try{document.execCommand("copy");toast("Code copié")}catch(e2){}}};
-$("isave").onclick=()=>busy($("isave"),async()=>{try{
- const c=$("icnew").value.trim().toUpperCase();if(c.length<4)throw new Error("Le code doit avoir au moins 4 caractères.");
- const{error}=await sb.rpc("set_code",{_code:c});if(error)throw error;
- ACTIVE_CODE=c;try{localStorage.setItem("inscode",c)}catch(e){}
- $("icnew").value="";$("icod").value=c;$("ise").textContent="";toast("Code d’inscription changé")
-}catch(er){const m=String((er&&er.message)||er||"");$("ise").textContent=/set_code|app_codes|schema cache|does not exist|function/i.test(m)?"Le changement n’est pas encore activé dans la base. Ouvrez Supabase, SQL Editor, et exécutez le script « code d’inscription » (table app_codes).":friendly(er)}});
+ dbCheck()}
 $("ssave").onclick=()=>busy($("ssave"),async()=>{try{
  const name=$("sname").value.trim(),cur=$("cur").value.trim();if(!name)throw new Error("Nom requis.");
  const{data,error}=await sb.from("labs").update({name,cur:cur||"DA"}).eq("id",LAB.id).select("id");if(error)throw error;if(!data.length)throw new Error("Permission refusée.");
