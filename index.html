@@ -273,6 +273,13 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
  .ov{grid-template-columns:1fr}
  .hero .big{display:none}
 }
+/* ---- bandeau lecture seule (abonnement inactif) ---- */
+.robar{display:flex;align-items:center;gap:10px;margin:10px clamp(12px,2.5vw,26px) 0;padding:10px 14px;border-radius:10px;border:1px solid #e2b84f;background:#fff6dc;color:#5c3f00;font-size:13.5px;line-height:1.35}
+.robar .roico{font-size:17px;flex:none}
+.robar b{color:#3d2900}
+.robar button{margin-left:auto;flex:none;padding:6px 12px;font-size:13px;font-weight:700;background:#fff;border:1px solid #e2b84f;color:#5c3f00}
+.robar button:hover{background:#fffdf6;border-color:#c9a03a}
+@media (max-width:640px){.robar{flex-wrap:wrap;margin:8px 10px 0}.robar button{margin-left:0}}
 .header-hide{display:none}
 </style>
 <style id="polish">
@@ -338,6 +345,11 @@ main#app{padding:0;display:grid;grid-template-columns:236px minmax(0,1fr);min-he
 </div>
 <button class="thb" title="Thème"></button><button id="pwb">Mot de passe</button><button id="out">Déconnexion</button>
 </header>
+<div class="robar" id="ro" role="status" hidden>
+<span class="roico" aria-hidden="true">🔒</span>
+<div><b>Laboratoire en lecture seule.</b> Aucun abonnement actif : vous pouvez consulter les données, mais pas ajouter, modifier ou supprimer. Activez un code d’abonnement pour retrouver l’écriture.</div>
+<button type="button" id="robtn">Paramètres</button>
+</div>
 <div class="content">
 
 <section id="t-home">
@@ -546,7 +558,10 @@ function applyAdminUi(){const show=ADMIN==="old"?can("prices"):ADMIN===true;$("s
 const SVC_PHONE="+213540630996";
 const MAIL_URL=SB_URL+"/functions/v1/mail";
 let SUB=null,lastCodeErr=false;
-async function loadSub(){try{const{data}=await sb.rpc("my_sub");SUB=data&&(data.ends_at||data.unlimited)?data:null}catch(e){SUB=null}}
+/* Abonnement actif : la base refuse les ecritures quand il ne l'est pas (abonnement-actif.sql). */
+function subActive(){return !!(SUB&&(SUB.unlimited||SUB.plan==="illimite"||(SUB.ends_at&&Date.parse(SUB.ends_at)>Date.now())))}
+function applySubBar(){const b=$("ro");if(!b)return;b.hidden=!me||subActive()}
+async function loadSub(){try{const{data}=await sb.rpc("my_sub");SUB=data&&(data.ends_at||data.unlimited)?data:null}catch(e){SUB=null}applySubBar()}
 async function applyCode(c){
  lastCodeErr=true;
  const fail=m=>{const e=new Error(m);throw e};
@@ -563,6 +578,8 @@ async function applyCode(c){
  else if(d.ends_at)SUB={ends_at:d.ends_at,plan:d.plan};
  try{localStorage.setItem("inscode",c)}catch(e){}
  lastCodeErr=false;
+ applySubBar();
+ if($("subline")&&tab==="t-set")$("subline").textContent=subText();
 }
 const PERMS={prices:"Voir les prix",add:"Ajouter des articles",edit:"Modifier les articles",del:"Supprimer des articles",move:"Entrées / sorties de stock",reports:"Voir les rapports"};
 const $=id=>document.getElementById(id);
@@ -599,6 +616,7 @@ function friendly(e){const m=String((e&&e.message)||e||"");
  if(/already registered|already been registered/i.test(m))return"Cet e-mail est déjà utilisé.";
  if(/password should be at least|Password should/i.test(m))return"Mot de passe trop court (6 caractères minimum).";
  if(/rate limit/i.test(m))return"Trop d’essais. Réessayez dans quelques minutes.";
+ if(/abonnement inactif|lecture seule/i.test(m))return"Abonnement inactif : le laboratoire est en lecture seule. Activez un code dans Paramètres → Abonnement.";
  return m||"Erreur inconnue."}
 async function pages(make,max=20){const out=[];for(let p=0;p<max;p++){const{data,error}=await make().range(p*1000,p*1000+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out}
 async function busy(btn,fn){if(busyFlag)return;busyFlag=true;if(btn)btn.disabled=true;try{await fn()}finally{busyFlag=false;if(btn)btn.disabled=false}}
@@ -637,6 +655,7 @@ $("af").onsubmit=e=>{e.preventDefault();busy($("ab"),async()=>{$("ae").textConte
  }catch(er){if(lastCodeErr){try{await sb.auth.signOut()}catch(e){}}
   $("ae").textContent=friendly(er)}})};
 $("out").onclick=async()=>{await sb.auth.signOut();me=null;LAB=null;showAuth("login")};
+$("robtn").onclick=()=>go("t-set");
 const planName=p=>p==="an"?"1 an (365 jours)":p==="perso"?"sur mesure":"1 mois (30 jours)";
 const waLink=t=>"https://wa.me/213540630996?text="+encodeURIComponent(t);
 $("reqf").onsubmit=e=>{e.preventDefault();busy($("rbt"),async()=>{
@@ -1478,11 +1497,11 @@ $("uf").onsubmit=e=>{e.preventDefault();const f=e.target,n=f.n.value.trim(),em=f
 /* ---- paramètres et mot de passe ---- */
 function subText(){
  if(SUB&&(SUB.unlimited||SUB.plan==="illimite"))return"Abonnement illimité : aucune date de fin.";
- if(!SUB||!SUB.ends_at)return"Aucun abonnement actif. Envoyez un code à la connexion pour activer l’abonnement.";
+ if(!SUB||!SUB.ends_at)return"Aucun abonnement actif : le laboratoire est en lecture seule. Entrez un code d’abonnement pour activer l’écriture.";
  const d=new Date(SUB.ends_at),end=Date.parse(SUB.ends_at),days=Math.ceil((end-Date.now())/86400000);
  const plan=SUB.plan==="an"?"1 an":SUB.plan==="mois"?"1 mois":SUB.plan?"sur mesure":"—";
  const fin=d.toLocaleDateString("fr-FR");
- return days>0?"Abonnement "+plan+" actif jusqu’au "+fin+" ("+days+" jour"+(days>1?"s":"")+" restants).":"Abonnement expiré le "+fin+". Demandez un nouveau code par e-mail à la connexion, ou écrivez au service WhatsApp "+SVC_PHONE+"."}
+ return days>0?"Abonnement "+plan+" actif jusqu’au "+fin+" ("+days+" jour"+(days>1?"s":"")+" restants).":"Abonnement expiré le "+fin+" : le laboratoire est en lecture seule. Activez un nouveau code, ou écrivez au service WhatsApp "+SVC_PHONE+"."}
 /* ---- contrôle de la base : colonnes et fonctions du pack ouvert / R1-R2 ---- */
 const PACK_COLS=["photo","r1","r2","r1_box","r2_box","opened_at","open_qty","stab_days","qc_lot","qc_date"];
 const NIL="00000000-0000-0000-0000-000000000000";
