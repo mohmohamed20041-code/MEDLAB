@@ -616,6 +616,7 @@ function friendly(e){const m=String((e&&e.message)||e||"");
  if(/already registered|already been registered/i.test(m))return"Cet e-mail est déjà utilisé.";
  if(/password should be at least|Password should/i.test(m))return"Mot de passe trop court (6 caractères minimum).";
  if(/rate limit/i.test(m))return"Trop d’essais. Réessayez dans quelques minutes.";
+ if(/administrateur de la plateforme/i.test(m))return"Seul l’administrateur de la plateforme peut créer des codes d’abonnement.";
  if(/abonnement inactif|lecture seule/i.test(m))return"Abonnement inactif : le laboratoire est en lecture seule. Activez un code dans Paramètres → Abonnement.";
  return m||"Erreur inconnue."}
 async function pages(make,max=20){const out=[];for(let p=0;p<max;p++){const{data,error}=await make().range(p*1000,p*1000+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out}
@@ -1543,7 +1544,7 @@ $("codeadd").onclick=()=>busy($("codeadd"),async()=>{
   if(error)throw error;
   $("codeout").value=data;$("coderes").hidden=false;toast("Code créé : "+data);
  }catch(er){const m=String((er&&er.message)||er||"");
-  $("codee").textContent=/create_code|schema cache|Could not find|does not exist/i.test(m)?"La création de codes n’est pas encore activée dans la base : exécutez le bloc SQL « Création de codes ».":friendly(er)}});
+  $("codee").textContent=/create_code|schema cache|Could not find|does not exist/i.test(m)?"La création de codes n’est pas encore activée dans la base : exécutez le fichier codes-abonnement.sql dans Supabase → SQL Editor, puis Run.":friendly(er)}});
 $("codecopy").onclick=async()=>{try{await navigator.clipboard.writeText($("codeout").value);toast("Code copié")}catch(e){$("codeout").select();try{document.execCommand("copy");toast("Code copié")}catch(e2){}}};
 $("pwb").onclick=()=>{$("pf").reset();$("pe").textContent="";$("pdlg").showModal()};
 $("pf").onsubmit=e=>{e.preventDefault();const f=e.target;

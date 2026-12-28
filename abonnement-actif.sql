@@ -2,6 +2,7 @@
 -- MEDLAB : abonnement actif obligatoire pour ecrire
 -- A coller en entier dans SQL Editor, puis appuyer sur Run.
 -- Peut etre execute plusieurs fois sans danger.
+-- Lancez d'abord codes-abonnement.sql : ce script lit la table public.codes.
 --
 -- Ce que ca fait :
 --  1. Un laboratoire sans abonnement actif (la fonction my_sub() ne
